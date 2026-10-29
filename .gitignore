@@ -1,0 +1,12 @@
+# Bibliotecas do Python
+venv/
+
+# Arquivos temporários e de cache do Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Configurações de IDEs (opcional, mas recomendado)
+.vscode/
+.idea/
