@@ -49,8 +49,3 @@ def optimize_dt(X_train, y_train, X_val, y_val, n_trials=50, random_state=random
         raise RuntimeError("A otimização não produziu um modelo válido.")
 
     return best_model, study.best_params
-
-
-#best_model, best_params = optimize_dt(X_train, y_train, X_val, y_val)
-#test_probs = best_model.predict_proba(X_test)[:, 1]
-#test_score = average_precision_score(y_test, test_probs)
