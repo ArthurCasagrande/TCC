@@ -38,7 +38,7 @@ def optimize_dt(X_train, y_train, X_val, y_val, n_trials=50, random_state=random
         if score > best_score:
             best_score = score
             best_model = model
-
+            
         return score
         
     sampler = optuna.samplers.TPESampler(seed=random_state) 
