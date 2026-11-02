@@ -1,8 +1,8 @@
 import config 
 import optuna 
 import numpy as np 
-from sklearn.metrics import average_precision_score 
 from sklearn.naive_bayes import GaussianNB 
+from sklearn.metrics import average_precision_score 
 
 random_state = config.RANDOM_SEED 
 
