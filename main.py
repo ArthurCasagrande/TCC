@@ -71,3 +71,8 @@ if __name__ == "__main__":
     main()
 
 '''
+
+
+from src.data.download import download_all
+
+download_all()
