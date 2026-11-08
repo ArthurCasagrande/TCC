@@ -9,8 +9,21 @@ RESULTS_DIR = BASE_DIR / "results"
 RESULTS_LOGS = RESULTS_DIR / "logs"
 RESULTS_METRICS = RESULTS_DIR / "metrics"
 
-# Datasets que serão utilizados no trabalho
-DATASETS = ["clintox", "hiv", "sars_cov2_vitro", "sars_cov2_3clpro"]
+# Datasets suportados pelo projeto no TDC
+DATASETS = ["HIV", "ClinTox", "SARSCoV2_3CLPro", "SARSCoV2_InVitro" ] 
+
+# Modelos (mapeia a string do CLI para a função de otimização) 
+MODELS = {
+    'dt': ('classical', 'src.models.decision_tree', 'optimize_dt'), 
+    'gnb': ('classical', 'src.models.gaussian_nb', 'optimize_gnb'), 
+    'svm': ('classical', 'src.models.svm', 'optimize_svm'), 
+    'rf': ('classical', 'src.models.random_forest', 'optimize_rf'), 
+    'xgb': ('classical', 'src.models.xgboost_model', 'optimize_xgb'), 
+    'mlp': ('classical', 'src.models.mlp', 'optimize_mlp'), 
+    'mpnn': ('graph', 'src.models.mpnn', 'optimize_mpnn'),
+    'gat': ('graph', 'src.models.gat', 'optimize_gat'), 
+    'gin': ('graph', 'src.models.gin', 'optimize_gin')    
+}
 
 # Configurações de treinamento
 RANDOM_SEED = 42
