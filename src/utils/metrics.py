@@ -69,6 +69,7 @@ def save_results_to_csv(
         'infer_ram_peak_mb': infer_metrics['ram_peak_mb'], 
         'infer_vram_peak_mb': infer_metrics['vram_peak_mb'], 
     } 
+    
     with open(csv_path, mode='a', newline='', encoding='utf-8') as f: 
         writer = csv.DictWriter(f, fieldnames=fieldnames) 
         if not file_exists: 
