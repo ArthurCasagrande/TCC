@@ -9,6 +9,8 @@ from torch_geometric.loader import DataLoader
 from torch_geometric.nn import GATConv, global_mean_pool 
 
 random_state = config.RANDOM_SEED 
+n_trials = config.NUM_TRIALS
+max_epochs = config.MAX_EPOCHS
 
 class GATNet(nn.Module): 
     """Arquitetura da Graph Attention Network (GAT) em PyTorch Geometric.""" 
@@ -60,7 +62,7 @@ def build_gat_model(in_channels, hidden_dim, num_layers, heads, dropout_rate ):
     torch.manual_seed(random_state) 
     return GATNet(in_channels, hidden_dim, num_layers, heads, dropout_rate) 
 
-def optimize_gat(train_graphs, val_graphs, n_trials=50, max_epochs=100, random_state=random_state ):
+def optimize_gat(train_graphs, val_graphs, n_trials=n_trials, max_epochs=max_epochs, random_state=random_state ):
     """Executa a otimização de hiperparâmetros da GAT via Optuna focando na PR-AUC. 
     As faixas de busca são fundamentadas na literatura (Jiang 2021, Veličković 2018, Cai 2022). """ 
     

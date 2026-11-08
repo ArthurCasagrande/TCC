@@ -7,6 +7,8 @@ from torch.utils.data import TensorDataset, DataLoader
 from sklearn.metrics import average_precision_score 
 
 random_state = config.RANDOM_SEED 
+n_trials = config.NUM_TRIALS
+max_epochs = config.MAX_EPOCHS
 
 class MLPNet(nn.Module): 
     
@@ -34,7 +36,7 @@ def build_mlp_model(input_dim, hidden_dim, num_layers, dropout_rate):
     torch.manual_seed(random_state) 
     return MLPNet(input_dim, hidden_dim, num_layers, dropout_rate) 
 
-def optimize_mlp(X_train, y_train, X_val, y_val, n_trials=50, max_epochs=100, random_state=random_state): 
+def optimize_mlp(X_train, y_train, X_val, y_val, n_trials=n_trials, max_epochs=max_epochs, random_state=random_state): 
     """ Executa a otimização de hiperparâmetros do MLP via Optuna focando em maximizar a PR-AUC. 
     As faixas de busca são fundamentadas na literatura (Jiang 2021, Dablander 2023, Deng 2023). """ 
     

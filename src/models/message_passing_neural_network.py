@@ -9,6 +9,8 @@ from torch_geometric.loader import DataLoader
 from torch_geometric.nn import NNConv, global_mean_pool 
 
 random_state = config.RANDOM_SEED 
+n_trials = config.NUM_TRIALS
+max_epochs = config.MAX_EPOCHS
 
 class MPNNNet(nn.Module): 
     """Arquitetura da Message Passing Neural Network (MPNN) em PyTorch Geometric.""" 
@@ -64,7 +66,7 @@ def build_mpnn_model(node_in_dim, edge_in_dim, hidden_dim, edge_dim, num_layers,
     torch.manual_seed(random_state) 
     return MPNNNet(node_in_dim, edge_in_dim, hidden_dim, edge_dim, num_layers, dropout_rate) 
 
-def optimize_mpnn(train_graphs, val_graphs, n_trials=50, max_epochs=100, random_state=random_state): 
+def optimize_mpnn(train_graphs, val_graphs, n_trials=n_trials, max_epochs=max_epochs, random_state=random_state): 
     """Executa a otimização de hiperparâmetros da MPNN via Optuna focando na PR-AUC. As faixas de busca são fundamentadas na literatura (Gilmer 2017, Jiang 2021, Vishwakarma 2024). """ 
     
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu') 

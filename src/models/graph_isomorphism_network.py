@@ -9,6 +9,8 @@ from torch_geometric.loader import DataLoader
 from torch_geometric.nn import GINConv, global_add_pool 
 
 random_state = config.RANDOM_SEED 
+n_trials = config.NUM_TRIALS
+max_epochs = config.MAX_EPOCHS
 
 class GINNet(nn.Module): 
     """Arquitetura da Graph Isomorphism Network (GIN) em PyTorch Geometric.""" 
@@ -68,7 +70,7 @@ def build_gin_model(in_channels, hidden_dim, num_layers, train_eps, dropout_rate
     torch.manual_seed(random_state) 
     return GINNet(in_channels, hidden_dim, num_layers, train_eps, dropout_rate) 
 
-def optimize_gin(train_graphs, val_graphs, n_trials=50, max_epochs=100, random_state=random_state): 
+def optimize_gin(train_graphs, val_graphs, n_trials=n_trials, max_epochs=max_epochs, random_state=random_state): 
     """Executa a otimização de hiperparâmetros da GIN via Optuna focando na PR-AUC.
     As faixas de busca são fundamentadas na literatura (Xu 2019, Dablander 2023, Adamczyk 2022). """ 
     

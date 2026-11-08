@@ -5,12 +5,13 @@ from sklearn.tree import DecisionTreeClassifier
 from sklearn.metrics import average_precision_score 
 
 random_state = config.RANDOM_SEED
+n_trials = config.NUM_TRIALS
 
 def build_dt_model(params, random_state):
     """Instancia a Decision Tree com os hiperparâmetros passados."""
     return DecisionTreeClassifier(**params, random_state=random_state)
 
-def optimize_dt(X_train, y_train, X_val, y_val, n_trials=50, random_state=random_state): 
+def optimize_dt(X_train, y_train, X_val, y_val, n_trials=n_trials, random_state=random_state): 
     """ Executa a otimização de hiperparâmetros via Optuna focando em maximizar a PR-AUC. 
     As faixas de busca são fundamentadas na literatura (Jiang 2021, He 2021, Adamczyk 2022). """ 
 

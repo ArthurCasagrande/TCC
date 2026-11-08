@@ -10,3 +10,6 @@ __pycache__/
 # Configurações de IDEs (opcional, mas recomendado)
 .vscode/
 .idea/
+
+# Chave SSH
+.env

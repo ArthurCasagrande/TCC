@@ -5,12 +5,13 @@ from sklearn.naive_bayes import GaussianNB
 from sklearn.metrics import average_precision_score 
 
 random_state = config.RANDOM_SEED 
+n_trials = config.NUM_TRIALS
 
 def build_gnb_model(params): 
     """Instancia o Gaussian Naive Bayes com os hiperparâmetros passados.""" 
     return GaussianNB(**params)
 
-def optimize_gnb(X_train, y_train, X_val, y_val, n_trials=50, random_state=random_state):
+def optimize_gnb(X_train, y_train, X_val, y_val, n_trials=n_trials, random_state=random_state):
     """Executa a otimização de hiperparâmetros do GaussianNB via Optuna focando na PR-AUC. 
     A faixa de var_smoothing é ajustada em escala logarítmica (He et al., 2021). """ 
     

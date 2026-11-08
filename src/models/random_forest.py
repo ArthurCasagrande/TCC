@@ -5,12 +5,13 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import average_precision_score 
 
 random_state = config.RANDOM_SEED 
+n_trials = config.NUM_TRIALS
 
 def build_rf_model(params, random_state): 
     """Instancia o RandomForestClassifier com os hiperparâmetros passados.""" 
     return RandomForestClassifier(**params, random_state=random_state, n_jobs=-1) 
 
-def optimize_rf(X_train, y_train, X_val, y_val, n_trials=50, random_state=random_state): 
+def optimize_rf(X_train, y_train, X_val, y_val, n_trials=n_trials, random_state=random_state): 
     """ Executa a otimização de hiperparâmetros da Floresta Aleatória via Optuna focando em maximizar a PR-AUC. As faixas de busca são fundamentadas na literatura (Jiang 2021, He 2021, Adamczyk 2022). """ 
     best_model = None 
     best_score = float("-inf") 
