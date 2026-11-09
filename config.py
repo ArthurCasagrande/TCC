@@ -29,3 +29,7 @@ MODELS = {
 RANDOM_SEED = 42
 MAX_EPOCHS = 100
 NUM_TRIALS = 50
+
+# Parâmetros dos Fingerprints ECFP4
+FP_RADIUS = 2
+FP_LENGTH = 2048
