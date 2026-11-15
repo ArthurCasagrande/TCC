@@ -1,6 +1,6 @@
 import config 
 import optuna 
-import numpy as np 
+#import numpy as np 
 import torch 
 import torch.nn as nn 
 from torch.utils.data import TensorDataset, DataLoader 

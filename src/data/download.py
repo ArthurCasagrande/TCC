@@ -6,8 +6,6 @@ from tdc.single_pred import HTS, Tox
 # Mapeamento dos datasets para suas respectivas classes no TDC 
 TDC_DATASET_MAPPING = { 
     'HIV': (HTS, 'HIV'), 
-    'ClinTox': (Tox, 'ClinTox'), 
-    'SARSCoV2_3CLPro': (HTS, 'sarscov2_3clpro_diamond'), 
     'SARSCoV2_InVitro': (HTS, 'sarscov2_vitro_touret'), 
 } 
 
