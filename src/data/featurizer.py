@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np 
 import pandas as pd 
 from rdkit import Chem 
-from rdkit.Chem import AllChem 
+#from rdkit.Chem import AllChem 
 from rdkit.Chem import rdFingerprintGenerator
 import torch 
 from torch_geometric.data import Data 
@@ -13,7 +13,7 @@ from torch_geometric.data import Data
 # ----------------------------------------------------------------------------- 
 
 def smiles_to_ecfp4(smiles: str, n_bits: int = config.FP_LENGTH, radius: int = config.FP_RADIUS): 
-    """Converte uma cadeia SMILES em um vetor numérico ECFP4 (1024 bits).""" 
+    """Converte uma cadeia SMILES em um vetor numérico ECFP4.""" 
     
     mol = Chem.MolFromSmiles(smiles) 
     
@@ -24,10 +24,10 @@ def smiles_to_ecfp4(smiles: str, n_bits: int = config.FP_LENGTH, radius: int = c
     fp = mfpgen.GetFingerprint(mol)
     return np.array(fp, dtype=np.int8) 
 
-def process_classical_dataset(dataset_dir: Path, output_file: Path): 
-    """Lê os CSVs divididos, gera os vetores ECFP4 e salva em um arquivo .npz.""" 
+def process_classical_dataset(dataset_dir: Path, output_dir: Path): 
+    """Gera os fingerprints ECFP4 e salva train, val e test em .npz.""" 
     
-    print(' - Gerando ECFP4 (1024 bits)...') 
+    print(' - Gerando ECFP4...') 
     train_df = pd.read_csv(dataset_dir / 'train.csv') 
     val_df = pd.read_csv(dataset_dir / 'val.csv') 
     test_df = pd.read_csv(dataset_dir / 'test.csv') 
@@ -45,17 +45,12 @@ def process_classical_dataset(dataset_dir: Path, output_file: Path):
     X_val, y_val = extract_features(val_df) 
     X_test, y_test = extract_features(test_df) 
 
-    output_file.parent.mkdir(parents=True, exist_ok=True) 
-    np.savez_compressed( 
-        output_file, 
-        X_train=X_train, 
-        y_train=y_train, 
-        X_val=X_val, 
-        y_val=y_val, 
-        X_test=X_test, 
-        y_test=y_test, 
-    ) 
-    print(f" [OK] Salvo em '{output_file}'")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(output_dir / "train.npz", X=X_train, y=y_train) 
+    np.savez_compressed(output_dir / "val.npz", X=X_val, y=y_val) 
+    np.savez_compressed(output_dir / "test.npz", X=X_test, y=y_test)
+    
+    print(f" [OK] Salvo em '{output_dir}'")
 
 
 # ----------------------------------------------------------------------------- 
@@ -112,7 +107,7 @@ def smiles_to_graph(smiles: str, label: int):
 
     return Data(x=x, edge_index=edge_index, edge_attr=edge_attr, y=y)
 
-def process_graph_dataset(dataset_dir: Path, output_file: Path): 
+def process_graph_dataset(dataset_dir: Path, output_dir: Path): 
     """Lê os CSVs divididos, converte cada molécula em objeto PyG Data e salva em arquivo .pt.""" 
     
     print(' - Converter moléculas em Grafos PyG...') 
@@ -132,13 +127,15 @@ def process_graph_dataset(dataset_dir: Path, output_file: Path):
     val_graphs = build_graph_list(val_df) 
     test_graphs = build_graph_list(test_df) 
 
-    output_file.parent.mkdir(parents=True, exist_ok=True) 
-    torch.save({ 
-        'train_graphs': train_graphs, 
-        'val_graphs': val_graphs, 
-        'test_graphs': test_graphs, 
-    }, output_file) 
-    print(f" [OK] Salvo em '{output_file}'")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for split, graphs in (
+        ("train", train_graphs),
+        ("val", val_graphs),
+        ("test", test_graphs),
+    ):
+        graph_data = [graph.to_dict() for graph in graphs]
+        torch.save(graph_data, output_dir / f"{split}.pt")
+    print(f" [OK] Salvo em '{output_dir}'")
 
 
 # ----------------------------------------------------------------------------- 
@@ -146,7 +143,7 @@ def process_graph_dataset(dataset_dir: Path, output_file: Path):
 # ----------------------------------------------------------------------------- 
 
 def featurize_all(): 
-    """Processa todos os datasets suportados gerando as versões .npz e .pt.""" 
+    """Salva os fingerprints em .npz e os grafos em .pt, separados por divisão.""" 
     
     print('==================================================') 
     print('INICIANDO FEATURIZAÇÃO (ECFP4 E GRAFOS)') 
@@ -160,11 +157,11 @@ def featurize_all():
             continue 
 
         # 1. Processa vetores ECFP4 para os modelos clássicos 
-        classical_out = config.DATA_PROCESSED / f'{dataset_name}_classical.npz' 
+        classical_out = config.DATA_PROCESSED / dataset_name / "classical"
         process_classical_dataset(raw_dataset_dir, classical_out) 
 
         # 2. Processa Grafos para as GNNs 
-        graph_out = config.DATA_PROCESSED / f'{dataset_name}_graph.pt' 
+        graph_out = config.DATA_PROCESSED / dataset_name / "graph"
         process_graph_dataset(raw_dataset_dir, graph_out) 
     print('==================================================') 
 
