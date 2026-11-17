@@ -13,3 +13,6 @@ __pycache__/
 
 # Chave SSH
 .env
+
+# Datasets
+data/
