@@ -9,7 +9,7 @@ import torch
 from torch_geometric.data import Data 
 
 # ----------------------------------------------------------------------------- 
-# 1. FUNÇÕES PARA GERAR MORGAN FINGERPRINTS (ECFP4 - 1024 BITS) 
+# 1. FUNÇÕES PARA GERAR MORGAN FINGERPRINTS (ECFP4 - 2048 BITS) 
 # ----------------------------------------------------------------------------- 
 
 def smiles_to_ecfp4(smiles: str, n_bits: int = config.FP_LENGTH, radius: int = config.FP_RADIUS): 
@@ -32,18 +32,25 @@ def process_classical_dataset(dataset_dir: Path, output_dir: Path):
     val_df = pd.read_csv(dataset_dir / 'val.csv') 
     test_df = pd.read_csv(dataset_dir / 'test.csv') 
 
-    def extract_features(df): 
+    def extract_features(df, split_name):
         X, y = [], [] 
+        invalid_smiles = 0
         for _, row in df.iterrows(): 
             fp = smiles_to_ecfp4(row['Drug']) 
-            if fp is not None: 
-                X.append(fp) 
-            y.append(row['Y']) 
+            if fp is None:
+                invalid_smiles += 1
+                continue
+            X.append(fp)
+            y.append(row['Y'])
+        if invalid_smiles:
+            print(f" [AVISO] {invalid_smiles} SMILES inválidos ignorados em {split_name}.")
+        if not X:
+            raise ValueError(f"Nenhum fingerprint válido encontrado em {split_name}.")
         return np.array(X, dtype=np.float32), np.array(y, dtype=np.int64) 
 
-    X_train, y_train = extract_features(train_df) 
-    X_val, y_val = extract_features(val_df) 
-    X_test, y_test = extract_features(test_df) 
+    X_train, y_train = extract_features(train_df, "treino")
+    X_val, y_val = extract_features(val_df, "validação")
+    X_test, y_test = extract_features(test_df, "teste")
 
     output_dir.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(output_dir / "train.npz", X=X_train, y=y_train) 
@@ -84,7 +91,7 @@ def smiles_to_graph(smiles: str, label: int):
     for bond in mol.GetBonds(): 
         i = bond.GetBeginAtomIdx() 
         j = bond.GetEndAtomIdx() 
-        # Ligações em grafos moleculares são bidirecionais (não-direcionadas) 
+        # Ligações em grafos moleculares são bidirecionais. Cada ligação não direcionada é representada por duas arestas direcionadas, uma em cada sentido
         bond_type = bond.GetBondTypeAsDouble() 
         is_conjugated = 1.0 if bond.GetIsConjugated() else 0.0 
 
@@ -115,17 +122,24 @@ def process_graph_dataset(dataset_dir: Path, output_dir: Path):
     val_df = pd.read_csv(dataset_dir / 'val.csv') 
     test_df = pd.read_csv(dataset_dir / 'test.csv') 
 
-    def build_graph_list(df): 
+    def build_graph_list(df, split_name):
         graphs = [] 
+        invalid_smiles = 0
         for _, row in df.iterrows(): 
             g = smiles_to_graph(row['Drug'], row['Y']) 
-            if g is not None: 
-                graphs.append(g) 
+            if g is None:
+                invalid_smiles += 1
+                continue
+            graphs.append(g)
+        if invalid_smiles:
+            print(f" [AVISO] {invalid_smiles} SMILES inválidos ignorados em {split_name}.")
+        if not graphs:
+            raise ValueError(f"Nenhum grafo válido encontrado em {split_name}.")
         return graphs 
 
-    train_graphs = build_graph_list(train_df) 
-    val_graphs = build_graph_list(val_df) 
-    test_graphs = build_graph_list(test_df) 
+    train_graphs = build_graph_list(train_df, "treino")
+    val_graphs = build_graph_list(val_df, "validação")
+    test_graphs = build_graph_list(test_df, "teste")
 
     output_dir.mkdir(parents=True, exist_ok=True)
     for split, graphs in (

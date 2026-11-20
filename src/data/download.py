@@ -1,7 +1,7 @@
 import config 
 from pathlib import Path 
-import pandas as pd 
-from tdc.single_pred import HTS, Tox 
+#import pandas as pd 
+from tdc.single_pred import HTS
 
 # Mapeamento dos datasets para suas respectivas classes no TDC 
 TDC_DATASET_MAPPING = { 

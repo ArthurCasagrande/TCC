@@ -55,12 +55,12 @@ def optimize_mlp(X_train, y_train, X_val, y_val, n_trials=n_trials, max_epochs=m
         nonlocal best_model, best_score 
 
         params = { 
-            'num-layers': trial.suggest_int('num-layers', 1, 3), 
-            'hidden-dim': trial.suggest_categorical('hidden-dim', [32, 64, 128, 256, 512]), 
-            'dropout': trial.suggest_float('dropout', 0.0, 0.5), 
-            'lr': trial.suggest_float('lr', 1e-4, 1e-2, log=True), 
-            'weight-decay': trial.suggest_float('weight-decay', 1e-6, 1e-2, log=True), 
-            'batch-size': trial.suggest_categorical('batch-size', [32, 64, 128, 256]) 
+            'num-layers': trial.suggest_int('num-layers', 1, 3), #Discreto
+            'hidden-dim': trial.suggest_categorical('hidden-dim', [32, 64, 128, 256, 512]), #Discreto
+            'dropout': trial.suggest_float('dropout', 0.0, 0.5), #Contínuo
+            'lr': trial.suggest_float('lr', 1e-4, 1e-2, log=True), #Contínuo
+            'weight-decay': trial.suggest_float('weight-decay', 1e-6, 1e-2, log=True), #Contínuo
+            'batch-size': trial.suggest_categorical('batch-size', [32, 64, 128, 256]) #Discreto
         } 
 
         train_dataset = TensorDataset(X_tr_t, y_tr_t) 

@@ -20,13 +20,13 @@ def optimize_xgb(X_train, y_train, X_val, y_val, n_trials=n_trials, random_state
         nonlocal best_model, best_score 
 
         params = { 
-            "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.3, log=True), 
-            "n_estimators": trial.suggest_int("n_estimators", 50, 500, step=50), 
-            "max_depth": trial.suggest_int("max_depth", 3, 10), 
-            "subsample": trial.suggest_float("subsample", 0.6, 1.0), 
-            "colsample_bytree": trial.suggest_float("colsample_bytree", 0.6, 1.0), 
-            "gamma": trial.suggest_float("gamma", 0.0, 0.5), 
-            "scale_pos_weight": trial.suggest_float("scale_pos_weight", 1.0, 10.0) 
+            "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.3, log=True), #Contínuo
+            "n_estimators": trial.suggest_int("n_estimators", 50, 500, step=50), #Discreto
+            "max_depth": trial.suggest_int("max_depth", 3, 10), #Discreto
+            "subsample": trial.suggest_float("subsample", 0.6, 1.0), #Contínuo
+            "colsample_bytree": trial.suggest_float("colsample_bytree", 0.6, 1.0), #Contínuo
+            "gamma": trial.suggest_float("gamma", 0.0, 0.5), #Contínuo
+            "scale_pos_weight": trial.suggest_float("scale_pos_weight", 1.0, 10.0) #Contínuo
         } 
 
         model = build_xgb_model(params, random_state=random_state) 

@@ -72,7 +72,7 @@ if __name__ == "__main__":
 
 '''
 
-
+'''
 from src.data.download import download_all 
 from src.data.featurizer import featurize_all 
 
@@ -85,3 +85,14 @@ def main():
 
 if __name__ == "__main__": 
         main()
+'''
+
+
+from src.models.multi_layer_perceptron import optimize_mlp
+from src.data.loader import load_data
+
+dataset = load_data("HIV", "classical")
+print(dataset.__contains__("X_train"))
+
+'''X_train, y_train, X_val, y_val, X_test, y_test = dataset
+mlp = optimize_mlp(X_train, y_train, X_val, y_val)'''
