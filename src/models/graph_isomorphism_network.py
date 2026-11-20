@@ -95,12 +95,12 @@ def optimize_gin(train_graphs, val_graphs, n_trials=n_trials, max_epochs=max_epo
         nonlocal best_model, best_score 
         
         params = { 
-            'num_layers': trial.suggest_int('num_layers', 2, 5), #Discreto
-            'hidden_dim': trial.suggest_categorical('hidden_dim', [32, 64, 128, 256]), #Discreto
+            'num_layers': trial.suggest_int('num_layers', 2, 4, step=1), #Discreto
+            'hidden_dim': trial.suggest_categorical('hidden_dim', [32, 64, 128]), #Discreto
             'train_eps': trial.suggest_categorical('train_eps', [True, False]), #Discreto
-            'dropout': trial.suggest_float('dropout', 0.0, 0.5), #Contínuo
-            'lr': trial.suggest_float('lr', 1e-4, 1e-2, log=True), #Contínuo
-            'weight_decay': trial.suggest_float('weight_decay', 1e-6, 1e-2, log=True), #Contínuo
+            'dropout': trial.suggest_float('dropout', 0.1, 0.5), #Contínuo
+            'lr': trial.suggest_float('lr', 1e-4, 3e-3, log=True), #Contínuo
+            'weight_decay': trial.suggest_float('weight_decay', 1e-6, 1e-3, log=True), #Contínuo
             'batch_size': trial.suggest_categorical('batch_size', [32, 64, 128]) #Discreto
         }
 
