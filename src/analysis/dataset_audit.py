@@ -234,3 +234,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+# Para executar a análise, use o comando:
+# ./venv/bin/python -m src.analysis.dataset_audit

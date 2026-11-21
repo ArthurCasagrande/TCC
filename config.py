@@ -30,10 +30,15 @@ MODELS = {
 RANDOM_SEED = 42
 SPLIT_METHOD = "scaffold"
 SPLIT_FRACTIONS = (0.8, 0.1, 0.1)
-#MAX_EPOCHS = 100
-#NUM_TRIALS = 50
-MAX_EPOCHS = 10
-NUM_TRIALS = 5
+#MAX_EPOCHS = 60
+#NUM_TRIALS = 12
+MAX_EPOCHS = 60  # 20 para testes rápidos
+NUM_TRIALS = 12 # 5 para testes rápidos
+
+EARLY_STOPPING_PATIENCE = 10
+OPTUNA_MEDIAN_PRUNER_ENABLED = False # MedianPruner desligado por padrão (implementado para MLP e GIN)
+OPTUNA_MEDIAN_PRUNER_WARMUP_EPOCHS = 5
+OPTUNA_MEDIAN_PRUNER_STARTUP_TRIALS = 2 # Primeiros trials não são podados, mesmo que o warmup seja atingido.
 
 # Parâmetros dos Fingerprints ECFP4
 FP_RADIUS = 2

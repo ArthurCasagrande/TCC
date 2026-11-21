@@ -1,107 +1,337 @@
-import config 
-import optuna 
-#import numpy as np 
-import torch 
-import torch.nn as nn 
-from torch.utils.data import TensorDataset, DataLoader 
-from sklearn.metrics import average_precision_score 
+from copy import deepcopy
+from pathlib import Path
+from typing import Any
 
-random_state = config.RANDOM_SEED 
-n_trials = config.NUM_TRIALS
-max_epochs = config.MAX_EPOCHS
+import numpy as np
+import optuna
+import torch
+import torch.nn as nn
+from sklearn.metrics import average_precision_score
+from torch.utils.data import DataLoader, TensorDataset
 
-class MLPNet(nn.Module): 
-    
-    def __init__(self, input_dim, hidden_dim, num_layers, dropout_rate): 
-        super(MLPNet, self).__init__() 
-        layers = [] 
-        in_dim = input_dim 
+import config
+from src.models.experiment_utils import create_optuna_pruner, save_best_hyperparameters
 
-        for _ in range(num_layers): 
-            layers.append(nn.Linear(in_dim, hidden_dim)) 
-            layers.append(nn.BatchNorm1d(hidden_dim)) 
-            layers.append(nn.ReLU()) 
-            layers.append(nn.Dropout(dropout_rate)) 
-            in_dim = hidden_dim 
+RANDOM_STATE = config.RANDOM_SEED
+N_TRIALS = config.NUM_TRIALS
+MAX_EPOCHS = config.MAX_EPOCHS
+EARLY_STOPPING_PATIENCE = config.EARLY_STOPPING_PATIENCE
 
-        layers.append(nn.Linear(hidden_dim, 1)) 
-        layers.append(nn.Sigmoid()) 
-        self.network = nn.Sequential(*layers) 
 
-    def forward(self, x): 
-        return self.network(x).squeeze(-1) 
+class MLPNet(nn.Module):
+    def __init__(
+        self,
+        input_dim: int,
+        hidden_dim: int,
+        num_layers: int,
+        dropout_rate: float,
+    ):
+        super().__init__()
+        layers: list[nn.Module] = []
+        in_dim = input_dim
 
-def build_mlp_model(input_dim, hidden_dim, num_layers, dropout_rate): 
-    """Instancia o modelo MLP em PyTorch.""" 
-    torch.manual_seed(random_state) 
-    return MLPNet(input_dim, hidden_dim, num_layers, dropout_rate) 
+        for _ in range(num_layers):
+            layers.extend(
+                (
+                    nn.Linear(in_dim, hidden_dim),
+                    nn.BatchNorm1d(hidden_dim),
+                    nn.ReLU(),
+                    nn.Dropout(dropout_rate),
+                )
+            )
+            in_dim = hidden_dim
 
-def optimize_mlp(X_train, y_train, X_val, y_val, n_trials=n_trials, max_epochs=max_epochs, random_state=random_state): 
-    """ Executa a otimização de hiperparâmetros do MLP via Optuna focando em maximizar a PR-AUC. 
-    As faixas de busca são fundamentadas na literatura (Jiang 2021, Dablander 2023, Deng 2023). """ 
-    
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu') 
-    input_dim = X_train.shape[1] 
+        layers.extend((nn.Linear(hidden_dim, 1), nn.Sigmoid()))
+        self.network = nn.Sequential(*layers)
 
-    # Conversão de dados para tensores do PyTorch 
-    X_tr_t = torch.tensor(X_train, dtype=torch.float32) 
-    y_tr_t = torch.tensor(y_train, dtype=torch.float32) 
-    X_va_t = torch.tensor(X_val, dtype=torch.float32) 
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.network(x).squeeze(-1)
 
-    best_model = None 
-    best_score = float("-inf") 
 
-    def objective(trial): 
-        nonlocal best_model, best_score 
+def build_mlp_model(
+    input_dim: int,
+    hidden_dim: int,
+    num_layers: int,
+    dropout_rate: float,
+    random_state: int = RANDOM_STATE,
+) -> MLPNet:
+    """Cria um MLP novo com inicialização reproduzível."""
+    torch.manual_seed(random_state)
+    return MLPNet(input_dim, hidden_dim, num_layers, dropout_rate)
 
-        params = { 
-            'num-layers': trial.suggest_int('num-layers', 1, 3, step=1), #Discreto
-            'hidden-dim': trial.suggest_categorical('hidden-dim', [64, 128, 256]), #Discreto
-            'dropout': trial.suggest_float('dropout', 0.1, 0.5), #Contínuo
-            'lr': trial.suggest_float('lr', 1e-4, 3e-3, log=True), #Contínuo
-            'weight-decay': trial.suggest_float('weight-decay', 1e-6, 1e-3, log=True), #Contínuo
-            'batch-size': trial.suggest_categorical('batch-size', [32, 64, 128]) #Discreto
-        } 
 
-        train_dataset = TensorDataset(X_tr_t, y_tr_t) 
-        train_loader = DataLoader(train_dataset, batch_size=params['batch-size'], shuffle=True) 
+def _validate_binary_split(y: np.ndarray, split_name: str) -> None:
+    if y.ndim != 1:
+        raise ValueError(f"{split_name} deve conter rótulos unidimensionais.")
+    if y.size == 0:
+        raise ValueError(f"{split_name} está vazio.")
+    if not np.isin(y, [0, 1]).all():
+        raise ValueError(f"{split_name} deve conter apenas rótulos 0 e 1.")
 
-        model = build_mlp_model(input_dim, params['hidden-dim'], params['num-layers'], params['dropout']).to(device) 
 
-        criterion = nn.BCELoss() 
-        optimizer = torch.optim.Adam(model.parameters(), lr=params['lr'], weight_decay=params['weight-decay']) 
+def _train_mlp(
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    params: dict[str, Any],
+    max_epochs: int,
+    random_state: int,
+    device: torch.device,
+    X_val: np.ndarray | None = None,
+    y_val: np.ndarray | None = None,
+    early_stopping_patience: int = EARLY_STOPPING_PATIENCE,
+    trial: optuna.Trial | None = None,
+) -> tuple[MLPNet, int, float | None]:
+    if X_train.ndim != 2 or X_train.shape[0] != y_train.size:
+        raise ValueError("X_train deve ser 2D e ter o mesmo número de linhas de y_train.")
+    if X_train.shape[0] < 2:
+        raise ValueError("O MLP requer pelo menos duas amostras para treinamento.")
+    if max_epochs <= 0:
+        raise ValueError("max_epochs deve ser positivo.")
+    if early_stopping_patience <= 0:
+        raise ValueError("early_stopping_patience deve ser positivo.")
+    if (X_val is None) != (y_val is None):
+        raise ValueError("X_val e y_val devem ser informados juntos.")
+    if X_val is not None and y_val is not None:
+        if X_val.ndim != 2 or X_val.shape[1] != X_train.shape[1]:
+            raise ValueError("X_val deve ter a mesma quantidade de features que X_train.")
+        if X_val.shape[0] != y_val.size:
+            raise ValueError("X_val deve alinhar-se com y_val.")
+        _validate_binary_split(y_val, "y_val")
 
-        
-        # Loop de treinamento
+    train_dataset = TensorDataset(
+        torch.as_tensor(X_train, dtype=torch.float32),
+        torch.as_tensor(y_train, dtype=torch.float32),
+    )
+    batch_size = int(params["batch_size"])
+    if batch_size <= 0:
+        raise ValueError("batch_size deve ser positivo.")
+    if len(train_dataset) % batch_size == 1:
+        batch_size = batch_size - 1 if batch_size > 2 else len(train_dataset)
+
+    generator = torch.Generator()
+    generator.manual_seed(random_state)
+    train_loader = DataLoader(
+        train_dataset,
+        batch_size=batch_size,
+        shuffle=True,
+        generator=generator,
+    )
+    model = build_mlp_model(
+        X_train.shape[1],
+        int(params["hidden_dim"]),
+        int(params["num_layers"]),
+        float(params["dropout"]),
+        random_state=random_state,
+    ).to(device)
+    criterion = nn.BCELoss()
+    optimizer = torch.optim.Adam(
+        model.parameters(),
+        lr=float(params["lr"]),
+        weight_decay=float(params["weight_decay"]),
+    )
+
+    best_score = float("-inf")
+    best_epoch = 0
+    best_state: dict[str, torch.Tensor] | None = None
+    epochs_without_improvement = 0
+
+    for epoch in range(1, max_epochs + 1):
         model.train()
-        for epoch in range(max_epochs):
-            for bx, by in train_loader:
-                bx, by = bx.to(device), by.to(device)
-                optimizer.zero_grad()
-                out = model(bx)
-                loss = criterion(out, by)
-                loss.backward()
-                optimizer.step()
+        for batch_x, batch_y in train_loader:
+            batch_x = batch_x.to(device)
+            batch_y = batch_y.to(device)
+            optimizer.zero_grad()
+            loss = criterion(model(batch_x), batch_y)
+            loss.backward()
+            optimizer.step()
 
-        # Avaliação no conjunto de validação
-        model.eval()
-        with torch.no_grad():
-            val_probs = model(X_va_t.to(device)).cpu().numpy()
+        if X_val is None or y_val is None:
+            best_epoch = epoch
+            continue
 
-        score = float(average_precision_score(y_val, val_probs))
+        validation_ap = float(average_precision_score(y_val, predict_mlp(model, X_val)))
+        if trial is not None:
+            trial.report(validation_ap, step=epoch)
 
-        if score > best_score:
-            best_score = score
-            best_model = model
+        if validation_ap > best_score:
+            best_score = validation_ap
+            best_epoch = epoch
+            best_state = deepcopy(model.state_dict())
+            epochs_without_improvement = 0
+            if trial is not None:
+                trial.set_user_attr("best_epoch", best_epoch)
+        else:
+            epochs_without_improvement += 1
 
-        return score
+        if trial is not None and trial.should_prune():
+            raise optuna.TrialPruned(
+                f"Trial podado na época {epoch}; AP de validação={validation_ap:.6f}."
+            )
+        if epochs_without_improvement >= early_stopping_patience:
+            break
+
+    if best_state is not None:
+        model.load_state_dict(best_state)
+    return model, best_epoch, (best_score if best_state is not None else None)
+
+
+def optimize_mlp(
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    X_val: np.ndarray,
+    y_val: np.ndarray,
+    n_trials: int = N_TRIALS,
+    max_epochs: int = MAX_EPOCHS,
+    random_state: int = RANDOM_STATE,
+    params_path: Path | None = None,
+    early_stopping_patience: int = EARLY_STOPPING_PATIENCE,
+    use_median_pruner: bool | None = None,
+) -> dict[str, Any]:
+    """Busca hiperparâmetros por AP e retorna apenas a melhor configuração."""
+    if n_trials <= 0:
+        raise ValueError("n_trials deve ser positivo.")
+    y_train = np.asarray(y_train)
+    y_val = np.asarray(y_val)
+    _validate_binary_split(y_train, "y_train")
+    _validate_binary_split(y_val, "y_val")
+    if X_train.ndim != 2 or X_train.shape[0] != y_train.size:
+        raise ValueError("X_train deve ser 2D e alinhar-se com y_train.")
+    if X_val.ndim != 2 or X_val.shape[0] != y_val.size:
+        raise ValueError("X_val deve ser 2D e alinhar-se com y_val.")
+    if X_train.shape[1] != X_val.shape[1]:
+        raise ValueError("X_train e X_val devem ter a mesma quantidade de features.")
+    if max_epochs <= 0:
+        raise ValueError("max_epochs deve ser positivo.")
+    if early_stopping_patience <= 0:
+        raise ValueError("early_stopping_patience deve ser positivo.")
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    def objective(trial: optuna.Trial) -> float:
+        params = {
+            "num_layers": trial.suggest_int("num_layers", 1, 3),
+            "hidden_dim": trial.suggest_categorical("hidden_dim", [64, 128, 256]),
+            "dropout": trial.suggest_float("dropout", 0.1, 0.5),
+            "lr": trial.suggest_float("lr", 1e-4, 3e-3, log=True),
+            "weight_decay": trial.suggest_float(
+                "weight_decay", 1e-6, 1e-3, log=True
+            ),
+            "batch_size": trial.suggest_categorical("batch_size", [32, 64, 128]),
+        }
+        _, best_epoch, best_score = _train_mlp(
+            X_train,
+            y_train,
+            params,
+            max_epochs,
+            random_state,
+            device,
+            X_val,
+            y_val,
+            early_stopping_patience,
+            trial,
+        )
+        if best_score is None:
+            raise RuntimeError("O treinamento do MLP não avaliou AP de validação.")
+        trial.set_user_attr("best_epoch", best_epoch)
+        return best_score
 
     sampler = optuna.samplers.TPESampler(seed=random_state)
-    study = optuna.create_study(direction='maximize', sampler=sampler)
+    pruner = create_optuna_pruner(use_median_pruner)
+    study = optuna.create_study(
+        direction="maximize", sampler=sampler, pruner=pruner
+    )
     study.optimize(objective, n_trials=n_trials)
+    completed_trials = study.get_trials(
+        deepcopy=False, states=(optuna.trial.TrialState.COMPLETE,)
+    )
+    if not completed_trials:
+        raise RuntimeError("A otimização do MLP não produziu um trial válido.")
 
-    if best_model is None:
-        raise RuntimeError("A otimização do MLP não produziu um modelo válido.")
+    best_params = dict(study.best_params)
+    best_params["best_epoch"] = int(study.best_trial.user_attrs["best_epoch"])
+    save_best_hyperparameters(
+        best_params,
+        "mlp",
+        float(study.best_value),
+        n_trials,
+        random_state,
+        params_path,
+        max_epochs=max_epochs,
+        training_metadata={
+            "early_stopping_patience": early_stopping_patience,
+            "best_epoch": best_params["best_epoch"],
+            "median_pruner_enabled": use_median_pruner
+            if use_median_pruner is not None
+            else config.OPTUNA_MEDIAN_PRUNER_ENABLED,
+            "median_pruner_warmup_epochs": config.OPTUNA_MEDIAN_PRUNER_WARMUP_EPOCHS,
+            "median_pruner_startup_trials": config.OPTUNA_MEDIAN_PRUNER_STARTUP_TRIALS,
+        },
+    )
+    return best_params
 
-    return best_model, study.best_params
 
+def train_mlp(
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    params: dict[str, Any],
+    max_epochs: int | None = None,
+    random_state: int = RANDOM_STATE,
+    X_val: np.ndarray | None = None,
+    y_val: np.ndarray | None = None,
+) -> MLPNet:
+    """Treina um MLP novo; pode refazer o ajuste em treino+validação."""
+    X_train = np.asarray(X_train)
+    y_train = np.asarray(y_train)
+    _validate_binary_split(y_train, "y_train")
+
+    if (X_val is None) != (y_val is None):
+        raise ValueError("X_val e y_val devem ser informados juntos.")
+    if X_val is not None and y_val is not None:
+        X_val = np.asarray(X_val)
+        y_val = np.asarray(y_val)
+        _validate_binary_split(y_val, "y_val")
+        if X_val.ndim != 2 or X_val.shape[1] != X_train.shape[1]:
+            raise ValueError("X_val deve ter a mesma quantidade de features que X_train.")
+        if X_val.shape[0] != y_val.size:
+            raise ValueError("X_val deve alinhar-se com y_val.")
+        X_train = np.concatenate((X_train, X_val), axis=0)
+        y_train = np.concatenate((y_train, y_val), axis=0)
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    selected_epochs = (
+        max_epochs
+        if max_epochs is not None
+        else int(params.get("best_epoch", MAX_EPOCHS))
+    )
+    model, _, _ = _train_mlp(
+        X_train, y_train, params, selected_epochs, random_state, device
+    )
+    return model
+
+
+def predict_mlp(
+    model: MLPNet,
+    X: np.ndarray,
+    batch_size: int = 1024,
+) -> np.ndarray:
+    """Gera probabilidades de classe positiva em lotes e na ordem de entrada."""
+    X = np.asarray(X)
+    if X.ndim != 2:
+        raise ValueError("X deve ser uma matriz bidimensional.")
+    if X.shape[0] == 0:
+        raise ValueError("X não pode estar vazio.")
+    if batch_size <= 0:
+        raise ValueError("batch_size deve ser positivo.")
+
+    device = next(model.parameters()).device
+    loader = DataLoader(
+        torch.as_tensor(X, dtype=torch.float32),
+        batch_size=batch_size,
+        shuffle=False,
+    )
+    model.eval()
+    probabilities = []
+    with torch.no_grad():
+        for batch in loader:
+            probabilities.extend(model(batch.to(device)).cpu().tolist())
+    return np.asarray(probabilities)
