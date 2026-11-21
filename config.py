@@ -28,6 +28,8 @@ MODELS = {
 
 # Configurações de treinamento
 RANDOM_SEED = 42
+SPLIT_METHOD = "scaffold"
+SPLIT_FRACTIONS = (0.8, 0.1, 0.1)
 #MAX_EPOCHS = 100
 #NUM_TRIALS = 50
 MAX_EPOCHS = 10

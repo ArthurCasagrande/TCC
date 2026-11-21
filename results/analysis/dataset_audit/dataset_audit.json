@@ -1,0 +1,465 @@
+{
+  "generated_at_utc": "2026-11-21T00:32:59.116519+00:00",
+  "project_root": "/home/arthur/TCC",
+  "software_versions": {
+    "python": "3.12.3",
+    "numpy": "1.26.4",
+    "pandas": "2.3.3",
+    "rdkit": "2023.09.6",
+    "torch": "2.14.0+cu130",
+    "torch_geometric": "2.8.0.post1"
+  },
+  "datasets": [
+    {
+      "dataset": "HIV",
+      "source_dataset_file": {
+        "path": "data/raw/hiv.tab",
+        "sha256": "c03bf6c0c6bff27df5443c7a34bffc9f2befca3cf300b483b0ff6de3c07b876c",
+        "records": {
+          "dataset": "HIV",
+          "scope": "original",
+          "split": "all",
+          "records": 41127,
+          "class_0_count": 39684,
+          "class_1_count": 1443,
+          "class_0_fraction": 0.9649135604347508,
+          "class_1_fraction": 0.03508643956524911,
+          "missing_smiles_count": 0,
+          "invalid_smiles_count": 0,
+          "valid_smiles_count": 41127,
+          "missing_label_count": 0,
+          "invalid_label_count": 0,
+          "processable_binary_count": 41127,
+          "exact_duplicate_rows": 0,
+          "duplicate_id_rows": 0,
+          "duplicate_raw_smiles_rows": 0,
+          "duplicate_canonical_molecule_rows": 0,
+          "unique_canonical_molecules": 41127,
+          "input_file": "data/raw/hiv.tab",
+          "input_sha256": "c03bf6c0c6bff27df5443c7a34bffc9f2befca3cf300b483b0ff6de3c07b876c"
+        }
+      },
+      "label_semantics": {
+        "positive_label": 1,
+        "negative_label": 0,
+        "positive_label_meaning": "Ativo no ensaio de atividade contra HIV; o conjunto HIV do TDC é descrito como predição da atividade de compostos contra o vírus.",
+        "interpretation_note": "Atividade experimental de triagem não implica eficácia clínica.",
+        "references": [
+          "https://tdcommons.ai/single_pred_tasks/hts/",
+          "https://wiki.nci.nih.gov/display/NCIDTPdata/AIDS+Antiviral+Screen+Data",
+          "https://doi.org/10.1039/C7SC02664A"
+        ]
+      },
+      "split_configuration": {
+        "method": "scaffold",
+        "fractions": [
+          0.8,
+          0.1,
+          0.1
+        ],
+        "random_seed": 42,
+        "split_files_cover_source_ids_exactly": true
+      },
+      "cross_split_canonical_molecule_overlap": {
+        "unique_structures_in_multiple_splits": 0,
+        "duplicate_records_across_splits": 0,
+        "structures_with_conflicting_labels": 0
+      },
+      "splits": {
+        "train": {
+          "dataset": "HIV",
+          "scope": "split",
+          "split": "train",
+          "records": 32901,
+          "class_0_count": 31739,
+          "class_1_count": 1162,
+          "class_0_fraction": 0.9646819245615634,
+          "class_1_fraction": 0.03531807543843652,
+          "missing_smiles_count": 0,
+          "invalid_smiles_count": 0,
+          "valid_smiles_count": 32901,
+          "missing_label_count": 0,
+          "invalid_label_count": 0,
+          "processable_binary_count": 32901,
+          "exact_duplicate_rows": 0,
+          "duplicate_id_rows": 0,
+          "duplicate_raw_smiles_rows": 0,
+          "duplicate_canonical_molecule_rows": 0,
+          "unique_canonical_molecules": 32901,
+          "input_file": "data/raw/HIV/train.csv",
+          "input_sha256": "256475f5202e25ffc423d4f941b47c378345f5717e043bfaf3857431468a32d8",
+          "classical": {
+            "status": "present",
+            "molecule_count": 32901,
+            "feature_count": 2048,
+            "feature_dtype": "float32",
+            "label_count": 32901,
+            "class_counts": {
+              "0": 31739,
+              "1": 1162,
+              "other": 0,
+              "missing": 0
+            },
+            "x_y_count_match": true,
+            "path": "data/processed/HIV/classical/train.npz",
+            "sha256": "9fe03bd3f6458abe766b6b3cc3c4a6efe1949ade730e0e7150b45ea9d76352f0"
+          },
+          "graph": {
+            "status": "present",
+            "molecule_count": 32901,
+            "label_count": 32901,
+            "class_counts": {
+              "0": 31739,
+              "1": 1162,
+              "other": 0,
+              "missing": 0
+            },
+            "graph_y_count_match": true,
+            "path": "data/processed/HIV/graph/train.pt",
+            "sha256": "7b25f8e380bf9819c5e7fcd521ea28e706485dae4fd55e6d05dd2eaaa01f3974"
+          },
+          "classical_labels_match_raw": true,
+          "graph_labels_match_raw": true,
+          "effective_count_both_formats": 32901
+        },
+        "val": {
+          "dataset": "HIV",
+          "scope": "split",
+          "split": "val",
+          "records": 4112,
+          "class_0_count": 3967,
+          "class_1_count": 145,
+          "class_0_fraction": 0.9647373540856031,
+          "class_1_fraction": 0.03526264591439689,
+          "missing_smiles_count": 0,
+          "invalid_smiles_count": 0,
+          "valid_smiles_count": 4112,
+          "missing_label_count": 0,
+          "invalid_label_count": 0,
+          "processable_binary_count": 4112,
+          "exact_duplicate_rows": 0,
+          "duplicate_id_rows": 0,
+          "duplicate_raw_smiles_rows": 0,
+          "duplicate_canonical_molecule_rows": 0,
+          "unique_canonical_molecules": 4112,
+          "input_file": "data/raw/HIV/val.csv",
+          "input_sha256": "a71a8d6bec6bcc40d5b752b043562aa2e26717f80feb4a699bd10ee2e441de29",
+          "classical": {
+            "status": "present",
+            "molecule_count": 4112,
+            "feature_count": 2048,
+            "feature_dtype": "float32",
+            "label_count": 4112,
+            "class_counts": {
+              "0": 3967,
+              "1": 145,
+              "other": 0,
+              "missing": 0
+            },
+            "x_y_count_match": true,
+            "path": "data/processed/HIV/classical/val.npz",
+            "sha256": "a837c2c9ece7880cd18cf3232df0c206c583c67771bb43b2ba5fb27c0006d40f"
+          },
+          "graph": {
+            "status": "present",
+            "molecule_count": 4112,
+            "label_count": 4112,
+            "class_counts": {
+              "0": 3967,
+              "1": 145,
+              "other": 0,
+              "missing": 0
+            },
+            "graph_y_count_match": true,
+            "path": "data/processed/HIV/graph/val.pt",
+            "sha256": "673683daf29b3d7e7c968f951b480dfc237479deac2f2303b1a22d21fb4d06e1"
+          },
+          "classical_labels_match_raw": true,
+          "graph_labels_match_raw": true,
+          "effective_count_both_formats": 4112
+        },
+        "test": {
+          "dataset": "HIV",
+          "scope": "split",
+          "split": "test",
+          "records": 4114,
+          "class_0_count": 3978,
+          "class_1_count": 136,
+          "class_0_fraction": 0.9669421487603306,
+          "class_1_fraction": 0.03305785123966942,
+          "missing_smiles_count": 0,
+          "invalid_smiles_count": 0,
+          "valid_smiles_count": 4114,
+          "missing_label_count": 0,
+          "invalid_label_count": 0,
+          "processable_binary_count": 4114,
+          "exact_duplicate_rows": 0,
+          "duplicate_id_rows": 0,
+          "duplicate_raw_smiles_rows": 0,
+          "duplicate_canonical_molecule_rows": 0,
+          "unique_canonical_molecules": 4114,
+          "input_file": "data/raw/HIV/test.csv",
+          "input_sha256": "a08ebdccf61c831b1c384f047593d93e26428b6ec6ee7982ecf98dd2556c4fc5",
+          "classical": {
+            "status": "present",
+            "molecule_count": 4114,
+            "feature_count": 2048,
+            "feature_dtype": "float32",
+            "label_count": 4114,
+            "class_counts": {
+              "0": 3978,
+              "1": 136,
+              "other": 0,
+              "missing": 0
+            },
+            "x_y_count_match": true,
+            "path": "data/processed/HIV/classical/test.npz",
+            "sha256": "4719d1008ed46b0aa106ca526feb70e550b345e0d783ace33bc6dc08e3f20c0a"
+          },
+          "graph": {
+            "status": "present",
+            "molecule_count": 4114,
+            "label_count": 4114,
+            "class_counts": {
+              "0": 3978,
+              "1": 136,
+              "other": 0,
+              "missing": 0
+            },
+            "graph_y_count_match": true,
+            "path": "data/processed/HIV/graph/test.pt",
+            "sha256": "50f1e45e22659f9ff455ae7915eb3a337f6c03218a008f80d2f71f961ad5961f"
+          },
+          "classical_labels_match_raw": true,
+          "graph_labels_match_raw": true,
+          "effective_count_both_formats": 4114
+        }
+      }
+    },
+    {
+      "dataset": "SARSCoV2_InVitro",
+      "source_dataset_file": {
+        "path": "data/raw/sarscov2_vitro_touret.tab",
+        "sha256": "0be5443ea7c4c0d5a75d77e63759d8ee85525402ddbff23fcdf4ef6ce3e22afc",
+        "records": {
+          "dataset": "SARSCoV2_InVitro",
+          "scope": "original",
+          "split": "all",
+          "records": 1484,
+          "class_0_count": 1396,
+          "class_1_count": 88,
+          "class_0_fraction": 0.9407008086253369,
+          "class_1_fraction": 0.05929919137466307,
+          "missing_smiles_count": 0,
+          "invalid_smiles_count": 0,
+          "valid_smiles_count": 1484,
+          "missing_label_count": 0,
+          "invalid_label_count": 0,
+          "processable_binary_count": 1484,
+          "exact_duplicate_rows": 0,
+          "duplicate_id_rows": 0,
+          "duplicate_raw_smiles_rows": 4,
+          "duplicate_canonical_molecule_rows": 4,
+          "unique_canonical_molecules": 1480,
+          "input_file": "data/raw/sarscov2_vitro_touret.tab",
+          "input_sha256": "0be5443ea7c4c0d5a75d77e63759d8ee85525402ddbff23fcdf4ef6ce3e22afc"
+        }
+      },
+      "label_semantics": {
+        "positive_label": 1,
+        "negative_label": 0,
+        "positive_label_meaning": "Ativo contra SARS-CoV-2 no ensaio in vitro de triagem celular descrito pelo TDC para o conjunto de Touret et al.",
+        "interpretation_note": "Atividade observada in vitro não implica eficácia clínica.",
+        "references": [
+          "https://tdcommons.ai/single_pred_tasks/hts/",
+          "https://doi.org/10.1038/s41598-020-70143-6"
+        ]
+      },
+      "split_configuration": {
+        "method": "scaffold",
+        "fractions": [
+          0.8,
+          0.1,
+          0.1
+        ],
+        "random_seed": 42,
+        "split_files_cover_source_ids_exactly": true
+      },
+      "cross_split_canonical_molecule_overlap": {
+        "unique_structures_in_multiple_splits": 0,
+        "duplicate_records_across_splits": 0,
+        "structures_with_conflicting_labels": 0
+      },
+      "splits": {
+        "train": {
+          "dataset": "SARSCoV2_InVitro",
+          "scope": "split",
+          "split": "train",
+          "records": 1187,
+          "class_0_count": 1116,
+          "class_1_count": 71,
+          "class_0_fraction": 0.9401853411962932,
+          "class_1_fraction": 0.05981465880370682,
+          "missing_smiles_count": 0,
+          "invalid_smiles_count": 0,
+          "valid_smiles_count": 1187,
+          "missing_label_count": 0,
+          "invalid_label_count": 0,
+          "processable_binary_count": 1187,
+          "exact_duplicate_rows": 0,
+          "duplicate_id_rows": 0,
+          "duplicate_raw_smiles_rows": 3,
+          "duplicate_canonical_molecule_rows": 3,
+          "unique_canonical_molecules": 1184,
+          "input_file": "data/raw/SARSCoV2_InVitro/train.csv",
+          "input_sha256": "ccfa916edab9456207f2521e43cd1ada1892adb964e232624b8f9c9c77f88620",
+          "classical": {
+            "status": "present",
+            "molecule_count": 1187,
+            "feature_count": 2048,
+            "feature_dtype": "float32",
+            "label_count": 1187,
+            "class_counts": {
+              "0": 1116,
+              "1": 71,
+              "other": 0,
+              "missing": 0
+            },
+            "x_y_count_match": true,
+            "path": "data/processed/SARSCoV2_InVitro/classical/train.npz",
+            "sha256": "583f68a905b22842c674cc6224f316fadfec98f068644d388847bf1c04c492ae"
+          },
+          "graph": {
+            "status": "present",
+            "molecule_count": 1187,
+            "label_count": 1187,
+            "class_counts": {
+              "0": 1116,
+              "1": 71,
+              "other": 0,
+              "missing": 0
+            },
+            "graph_y_count_match": true,
+            "path": "data/processed/SARSCoV2_InVitro/graph/train.pt",
+            "sha256": "3dd3daddbc5ef41368def929fd75c773146002b0e77b057166635671c732d3fc"
+          },
+          "classical_labels_match_raw": true,
+          "graph_labels_match_raw": true,
+          "effective_count_both_formats": 1187
+        },
+        "val": {
+          "dataset": "SARSCoV2_InVitro",
+          "scope": "split",
+          "split": "val",
+          "records": 148,
+          "class_0_count": 139,
+          "class_1_count": 9,
+          "class_0_fraction": 0.9391891891891891,
+          "class_1_fraction": 0.060810810810810814,
+          "missing_smiles_count": 0,
+          "invalid_smiles_count": 0,
+          "valid_smiles_count": 148,
+          "missing_label_count": 0,
+          "invalid_label_count": 0,
+          "processable_binary_count": 148,
+          "exact_duplicate_rows": 0,
+          "duplicate_id_rows": 0,
+          "duplicate_raw_smiles_rows": 1,
+          "duplicate_canonical_molecule_rows": 1,
+          "unique_canonical_molecules": 147,
+          "input_file": "data/raw/SARSCoV2_InVitro/val.csv",
+          "input_sha256": "f5a69292dee2613ca61f0f589cfe698172c7abf52a85b91c9d1981ffac3c28a6",
+          "classical": {
+            "status": "present",
+            "molecule_count": 148,
+            "feature_count": 2048,
+            "feature_dtype": "float32",
+            "label_count": 148,
+            "class_counts": {
+              "0": 139,
+              "1": 9,
+              "other": 0,
+              "missing": 0
+            },
+            "x_y_count_match": true,
+            "path": "data/processed/SARSCoV2_InVitro/classical/val.npz",
+            "sha256": "b4bccb785e81f2cec12ba395cc9780610c6b26915fabb3efe87d5e55f9c11109"
+          },
+          "graph": {
+            "status": "present",
+            "molecule_count": 148,
+            "label_count": 148,
+            "class_counts": {
+              "0": 139,
+              "1": 9,
+              "other": 0,
+              "missing": 0
+            },
+            "graph_y_count_match": true,
+            "path": "data/processed/SARSCoV2_InVitro/graph/val.pt",
+            "sha256": "9df9971176769f4bc392ce9cbf61c5b862ff28ed2cd41b3bca9109a24ee59c4a"
+          },
+          "classical_labels_match_raw": true,
+          "graph_labels_match_raw": true,
+          "effective_count_both_formats": 148
+        },
+        "test": {
+          "dataset": "SARSCoV2_InVitro",
+          "scope": "split",
+          "split": "test",
+          "records": 149,
+          "class_0_count": 141,
+          "class_1_count": 8,
+          "class_0_fraction": 0.9463087248322147,
+          "class_1_fraction": 0.053691275167785234,
+          "missing_smiles_count": 0,
+          "invalid_smiles_count": 0,
+          "valid_smiles_count": 149,
+          "missing_label_count": 0,
+          "invalid_label_count": 0,
+          "processable_binary_count": 149,
+          "exact_duplicate_rows": 0,
+          "duplicate_id_rows": 0,
+          "duplicate_raw_smiles_rows": 0,
+          "duplicate_canonical_molecule_rows": 0,
+          "unique_canonical_molecules": 149,
+          "input_file": "data/raw/SARSCoV2_InVitro/test.csv",
+          "input_sha256": "d9817f92315de65e187052871af363ae7b412ea34ddeb7cc8c7f56ec81fdeae5",
+          "classical": {
+            "status": "present",
+            "molecule_count": 149,
+            "feature_count": 2048,
+            "feature_dtype": "float32",
+            "label_count": 149,
+            "class_counts": {
+              "0": 141,
+              "1": 8,
+              "other": 0,
+              "missing": 0
+            },
+            "x_y_count_match": true,
+            "path": "data/processed/SARSCoV2_InVitro/classical/test.npz",
+            "sha256": "70f1a5a7940efa4c3b522a4ef4268c45b52d35cedc3bff5d5be0b92fb990eb57"
+          },
+          "graph": {
+            "status": "present",
+            "molecule_count": 149,
+            "label_count": 149,
+            "class_counts": {
+              "0": 141,
+              "1": 8,
+              "other": 0,
+              "missing": 0
+            },
+            "graph_y_count_match": true,
+            "path": "data/processed/SARSCoV2_InVitro/graph/test.pt",
+            "sha256": "e91149556b2cca892e09528501a1dd44182863e1123371761982fb0a2d478074"
+          },
+          "classical_labels_match_raw": true,
+          "graph_labels_match_raw": true,
+          "effective_count_both_formats": 149
+        }
+      }
+    }
+  ]
+}

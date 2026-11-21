@@ -22,8 +22,15 @@ def download_and_split_dataset(dataset_name: str, output_dir: Path):
     data_loader = tdc_class(name=tdc_name, path=str(config.DATA_RAW)) 
 
     # Executa o Scaffold Split 8:1:1 (80% treino, 10% validação, 10% teste) 
-    print(f'> Aplicando Scaffold Split (80/10/10) com seed={config.RANDOM_SEED}...') 
-    split_data = data_loader.get_split( method='scaffold', seed=config.RANDOM_SEED, frac=[0.8, 0.1, 0.1] ) 
+    print(
+        f"> Aplicando {config.SPLIT_METHOD} split "
+        f"({config.SPLIT_FRACTIONS}) com seed={config.RANDOM_SEED}..."
+    )
+    split_data = data_loader.get_split(
+        method=config.SPLIT_METHOD,
+        seed=config.RANDOM_SEED,
+        frac=list(config.SPLIT_FRACTIONS),
+    )
     dataset_dir = output_dir / dataset_name 
     dataset_dir.mkdir(parents=True, exist_ok=True) 
 

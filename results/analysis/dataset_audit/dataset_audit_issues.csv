@@ -1,0 +1,17 @@
+dataset,scope,split,record_index,record_id,issue,duplicate_of_record_index,smiles,label
+SARSCoV2_InVitro,original,all,597,596,duplicate_raw_smiles,276,CC(C)(C)NCC(O)c1ccccc1Cl.Cl,0
+SARSCoV2_InVitro,original,all,597,596,duplicate_canonical_molecule,276,CC(C)(C)NCC(O)c1ccccc1Cl.Cl,0
+SARSCoV2_InVitro,original,all,737,736,duplicate_raw_smiles,544,NC(=O)c1cc[n+](CC2=C(C(=O)[O-])N3C(=O)[C@@H](NC(=O)[C@@H](c4ccccc4)S(=O)(=O)[O-])[C@H]3SC2)cc1.[Na+],0
+SARSCoV2_InVitro,original,all,737,736,duplicate_canonical_molecule,544,NC(=O)c1cc[n+](CC2=C(C(=O)[O-])N3C(=O)[C@@H](NC(=O)[C@@H](c4ccccc4)S(=O)(=O)[O-])[C@H]3SC2)cc1.[Na+],0
+SARSCoV2_InVitro,original,all,841,840,duplicate_raw_smiles,599,O=c1[nH]cnc2[nH]ncc12,0
+SARSCoV2_InVitro,original,all,841,840,duplicate_canonical_molecule,599,O=c1[nH]cnc2[nH]ncc12,0
+SARSCoV2_InVitro,original,all,1123,1122,duplicate_raw_smiles,287,N[C@@H](C(=O)N[C@@H]1C(=O)N2C(C(=O)O)=C(Cl)CC[C@H]12)c1ccccc1,0
+SARSCoV2_InVitro,original,all,1123,1122,duplicate_canonical_molecule,287,N[C@@H](C(=O)N[C@@H]1C(=O)N2C(C(=O)O)=C(Cl)CC[C@H]12)c1ccccc1,0
+SARSCoV2_InVitro,split,train,103,275,duplicate_raw_smiles,32,CC(C)(C)NCC(O)c1ccccc1Cl.Cl,0
+SARSCoV2_InVitro,split,train,103,275,duplicate_canonical_molecule,32,CC(C)(C)NCC(O)c1ccccc1Cl.Cl,0
+SARSCoV2_InVitro,split,train,398,543,duplicate_raw_smiles,397,NC(=O)c1cc[n+](CC2=C(C(=O)[O-])N3C(=O)[C@@H](NC(=O)[C@@H](c4ccccc4)S(=O)(=O)[O-])[C@H]3SC2)cc1.[Na+],0
+SARSCoV2_InVitro,split,train,398,543,duplicate_canonical_molecule,397,NC(=O)c1cc[n+](CC2=C(C(=O)[O-])N3C(=O)[C@@H](NC(=O)[C@@H](c4ccccc4)S(=O)(=O)[O-])[C@H]3SC2)cc1.[Na+],0
+SARSCoV2_InVitro,split,train,639,598,duplicate_raw_smiles,638,O=c1[nH]cnc2[nH]ncc12,0
+SARSCoV2_InVitro,split,train,639,598,duplicate_canonical_molecule,638,O=c1[nH]cnc2[nH]ncc12,0
+SARSCoV2_InVitro,split,val,120,286,duplicate_raw_smiles,119,N[C@@H](C(=O)N[C@@H]1C(=O)N2C(C(=O)O)=C(Cl)CC[C@H]12)c1ccccc1,0
+SARSCoV2_InVitro,split,val,120,286,duplicate_canonical_molecule,119,N[C@@H](C(=O)N[C@@H]1C(=O)N2C(C(=O)O)=C(Cl)CC[C@H]12)c1ccccc1,0
