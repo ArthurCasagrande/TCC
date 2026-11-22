@@ -1,6 +1,7 @@
 from copy import deepcopy
 from pathlib import Path
-from typing import Any
+from time import perf_counter
+from typing import Any, Callable, Mapping
 
 import config
 import optuna
@@ -13,6 +14,7 @@ from torch_geometric.nn import GINEConv, global_add_pool
 from torch_geometric.data import Data
 
 from src.models.experiment_utils import create_optuna_pruner, save_best_hyperparameters
+from src.utils.metrics import compute_predictive_metrics
 
 RANDOM_STATE = config.RANDOM_SEED
 N_TRIALS = config.NUM_TRIALS
@@ -118,6 +120,7 @@ def _train_gin(
     val_graphs: list[Data] | None = None,
     early_stopping_patience: int = EARLY_STOPPING_PATIENCE,
     trial: optuna.Trial | None = None,
+    epoch_callback: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> tuple[GINNet, int, float | None]:
     if max_epochs <= 0:
         raise ValueError("max_epochs deve ser positivo.")
@@ -161,22 +164,45 @@ def _train_gin(
     epochs_without_improvement = 0
 
     for epoch in range(1, max_epochs + 1):
+        epoch_started = perf_counter()
         model.train()
+        epoch_loss = 0.0
+        batches_seen = 0
         for batch in train_loader:
             batch = batch.to(device)
             optimizer.zero_grad()
             loss = criterion(model(batch), batch.y.float())
             loss.backward()
             optimizer.step()
+            epoch_loss += float(loss.detach().item())
+            batches_seen += 1
+
+        epoch_record: dict[str, Any] = {
+            "epoch": epoch,
+            "train_loss": epoch_loss / batches_seen,
+        }
 
         if val_graphs is None:
             best_epoch = epoch
+            if epoch_callback is not None:
+                train_probabilities, train_targets = predict_gin(
+                    model, graphs, batch_size=int(params["batch_size"])
+                )
+                epoch_record["training_metrics"] = compute_predictive_metrics(
+                    train_targets, train_probabilities
+                )
+                epoch_record["elapsed_time_sec"] = perf_counter() - epoch_started
+                epoch_callback(epoch_record)
             continue
 
         val_probs, val_targets = predict_gin(
             model, val_graphs, batch_size=int(params["batch_size"])
         )
         validation_ap = float(average_precision_score(val_targets, val_probs))
+        epoch_record["validation_average_precision"] = validation_ap
+        if epoch_callback is not None:
+            epoch_record["elapsed_time_sec"] = perf_counter() - epoch_started
+            epoch_callback(epoch_record)
         if trial is not None:
             trial.report(validation_ap, step=epoch)
 
@@ -211,6 +237,7 @@ def optimize_gin(
     params_path: Path | None = None,
     early_stopping_patience: int = EARLY_STOPPING_PATIENCE,
     use_median_pruner: bool | None = None,
+    trial_callback: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Executa a otimização de hiperparâmetros da GIN via Optuna focando na PR-AUC.
     Retorna apenas os hiperparâmetros do trial de melhor AP de validação.
@@ -240,16 +267,49 @@ def optimize_gin(
             ),
             "batch_size": trial.suggest_categorical("batch_size", [32, 64, 128]),
         }
-        _, best_epoch, best_score = _train_gin(
-            train_graphs,
-            params,
-            max_epochs,
-            random_state,
-            device,
-            val_graphs,
-            early_stopping_patience,
-            trial,
-        )
+        if trial_callback is not None:
+            trial_callback(
+                {
+                    "event": "trial_started",
+                    "trial_number": trial.number,
+                    "params": params,
+                }
+            )
+
+        def log_epoch(record: Mapping[str, Any]) -> None:
+            if trial_callback is not None:
+                trial_callback(
+                    {
+                        "event": "trial_epoch",
+                        "trial_number": trial.number,
+                        **record,
+                    }
+                )
+
+        try:
+            _, best_epoch, best_score = _train_gin(
+                train_graphs,
+                params,
+                max_epochs,
+                random_state,
+                device,
+                val_graphs,
+                early_stopping_patience,
+                trial,
+                log_epoch if trial_callback is not None else None,
+            )
+        except Exception as error:
+            if trial_callback is not None:
+                trial_callback(
+                    {
+                        "event": "trial_failed",
+                        "trial_number": trial.number,
+                        "params": params,
+                        "error_type": type(error).__name__,
+                        "error": str(error),
+                    }
+                )
+            raise
         if best_score is None:
             raise RuntimeError("O treinamento da GIN não avaliou AP de validação.")
         trial.set_user_attr("best_epoch", best_epoch)
@@ -260,7 +320,32 @@ def optimize_gin(
     study = optuna.create_study(
         direction="maximize", sampler=sampler, pruner=pruner
     )
-    study.optimize(objective, n_trials=n_trials)
+    def log_trial_finished(
+        finished_study: optuna.Study, finished_trial: optuna.trial.FrozenTrial
+    ) -> None:
+        if trial_callback is not None:
+            trial_callback(
+                {
+                    "event": "trial_finished",
+                    "trial_number": finished_trial.number,
+                    "state": finished_trial.state.name,
+                    "params": finished_trial.params,
+                    "value": finished_trial.value,
+                    "duration_sec": (
+                        finished_trial.duration.total_seconds()
+                        if finished_trial.duration is not None
+                        else None
+                    ),
+                    "intermediate_values": finished_trial.intermediate_values,
+                    "user_attrs": finished_trial.user_attrs,
+                }
+            )
+
+    study.optimize(
+        objective,
+        n_trials=n_trials,
+        callbacks=[log_trial_finished] if trial_callback is not None else None,
+    )
     completed_trials = study.get_trials(
         deepcopy=False, states=(optuna.trial.TrialState.COMPLETE,)
     )
@@ -287,6 +372,16 @@ def optimize_gin(
             "median_pruner_startup_trials": config.OPTUNA_MEDIAN_PRUNER_STARTUP_TRIALS,
         },
     )
+    if trial_callback is not None:
+        trial_callback(
+            {
+                "event": "optimization_completed",
+                "best_trial_number": study.best_trial.number,
+                "best_validation_average_precision": float(study.best_value),
+                "best_params": best_params,
+                "n_trials": n_trials,
+            }
+        )
     return best_params
 
 
@@ -296,6 +391,7 @@ def train_gin(
     max_epochs: int | None = None,
     random_state: int = RANDOM_STATE,
     val_graphs: list[Data] | None = None,
+    epoch_callback: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> GINNet:
     """Treina uma GIN nova; pode refazer o ajuste em treino+validação."""
     graphs = list(train_graphs)
@@ -309,7 +405,12 @@ def train_gin(
         else int(params.get("best_epoch", MAX_EPOCHS))
     )
     model, _, _ = _train_gin(
-        graphs, params, selected_epochs, random_state, device
+        graphs,
+        params,
+        selected_epochs,
+        random_state,
+        device,
+        epoch_callback=epoch_callback,
     )
     return model
 
