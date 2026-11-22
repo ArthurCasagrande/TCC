@@ -312,7 +312,7 @@ def train_mlp(
 def predict_mlp(
     model: MLPNet,
     X: np.ndarray,
-    batch_size: int = 1024,
+    batch_size: int = config.MLP_PREDICT_BATCH_SIZE,
 ) -> np.ndarray:
     """Gera probabilidades de classe positiva em lotes e na ordem de entrada."""
     X = np.asarray(X)

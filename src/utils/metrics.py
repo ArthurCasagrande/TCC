@@ -1,3 +1,4 @@
+import config
 import csv
 from collections.abc import Mapping
 from datetime import datetime, timezone
@@ -12,9 +13,6 @@ from sklearn.metrics import (
     precision_recall_curve,
     roc_auc_score,
 )
-
-DEFAULT_EF_FRACTION = 0.05
-DEFAULT_BEDROC_ALPHA = 20.0
 
 RESULT_FIELDS = [
     "timestamp_utc",
@@ -70,8 +68,8 @@ def _calculate_bedroc(ranked_labels: np.ndarray, alpha: float) -> float:
 def compute_predictive_metrics(
     y_true: Any,
     y_prob: Any,
-    ef_fraction: float = DEFAULT_EF_FRACTION,
-    bedroc_alpha: float = DEFAULT_BEDROC_ALPHA,
+    ef_fraction: float = config.EF_FRACTION,
+    bedroc_alpha: float = config.BEDROC_ALPHA,
 ) -> dict[str, float]:
     """Calcula métricas de classificação e reconhecimento precoce para rótulos 0/1."""
     labels = np.asarray(y_true)

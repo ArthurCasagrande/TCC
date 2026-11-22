@@ -317,7 +317,7 @@ def train_gin(
 def predict_gin(
     model: GINNet,
     graphs: list[Data],
-    batch_size: int = 128,
+    batch_size: int = config.GIN_PREDICT_BATCH_SIZE,
 ) -> tuple[list[float], list[float]]:
     """Retorna probabilidades e rótulos na mesma ordem dos grafos recebidos."""
     if not graphs:
