@@ -1,5 +1,6 @@
 # Bibliotecas do Python
 venv/
+venv-local/
 
 # Arquivos temporários e de cache do Python
 __pycache__/
@@ -16,3 +17,6 @@ __pycache__/
 
 # Datasets
 data/
+
+# Logs dos experimentos
+results/experiments/
