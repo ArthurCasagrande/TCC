@@ -16,6 +16,8 @@ RESULTS_DIR = BASE_DIR / "results"
 RESULTS_LOGS = RESULTS_DIR / "logs"
 RESULTS_METRICS = RESULTS_DIR / "metrics"
 EXPERIMENTS_DIR = RESULTS_DIR / "experiments"
+EXPERIMENT_REPORT_INPUT_DIR = EXPERIMENTS_DIR / "report_inputs"
+AGGREGATED_EXPERIMENT_REPORTS_DIR = EXPERIMENTS_DIR / "aggregated_reports"
 
 # Datasets suportados pelo projeto no TDC
 DATASETS = ["HIV", "SARSCoV2_InVitro" ] 

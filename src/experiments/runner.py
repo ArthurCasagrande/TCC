@@ -17,6 +17,7 @@ import torch
 from rdkit import Chem, rdBase
 
 import config
+from src.analysis.experiment_report import generate_experiment_sources
 from src.data.loader import load_data
 from src.experiments.experiment_logging import (
     JsonlEventLogger,
@@ -749,6 +750,12 @@ def run_experiment(
         }
     )
     write_json(experiment_dir / "experiment.json", experiment_config)
+    report_files = generate_experiment_sources(experiment_dir)
+    summary["report_csvs"] = report_files
+    write_json(experiment_dir / "summary.json", summary)
+    print("CSVs para tabelas e gráficos:")
+    for report_name, report_path in report_files.items():
+        print(f"  {report_name}: {report_path}")
     return summary
 
 
