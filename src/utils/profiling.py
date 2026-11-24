@@ -1,7 +1,6 @@
 import os
 import threading
 import time
-from collections.abc import Callable
 from typing import Any
 
 import psutil
@@ -109,36 +108,3 @@ class ResourceProfiler:
             if self._ram_thread is not None:
                 self._ram_thread.join()
             self._active = False
-
-    def measure_inference(
-        self,
-        predict_fn: Callable[[Any], Any],
-        X_test: Any,
-        n_samples: int | None = None,
-    ) -> tuple[Any, dict[str, Any]]:
-        """Executa inferência e retorna as previsões e as métricas de recursos."""
-        if n_samples is None:
-            if hasattr(X_test, "dataset"):
-                n_samples = len(X_test.dataset)
-            elif hasattr(X_test, "num_graphs"):
-                n_samples = X_test.num_graphs
-            else:
-                try:
-                    n_samples = len(X_test)
-                except TypeError as exc:
-                    raise ValueError(
-                        "Não foi possível determinar o número de amostras; "
-                        "informe n_samples."
-                    ) from exc
-
-        if n_samples <= 0:
-            raise ValueError("A inferência requer pelo menos uma amostra.")
-
-        self.start()
-        try:
-            predictions = predict_fn(X_test)
-        except Exception:
-            self.stop()
-            raise
-
-        return predictions, self.stop(n_samples=n_samples)
