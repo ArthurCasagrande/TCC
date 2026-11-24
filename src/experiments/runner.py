@@ -3,12 +3,17 @@ import csv
 import importlib
 from importlib.metadata import PackageNotFoundError, version
 import json
+import logging
 import os
 import platform
 import random
+import sys
+import traceback
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 import numpy as np
 import pandas as pd
@@ -35,6 +40,82 @@ METRIC_KEYS = (
 )
 TEST_SMILES_COLUMN = "Drug"
 TEST_LABEL_COLUMN = "Y"
+
+
+class _TeeStream:
+    def __init__(self, console: TextIO, log_file: TextIO):
+        self._console = console
+        self._log_file = log_file
+
+    def write(self, text: str) -> int:
+        written = self._console.write(text)
+        self._log_file.write(text)
+        self._log_file.flush()
+        return written
+
+    def flush(self) -> None:
+        self._console.flush()
+        self._log_file.flush()
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._console, name)
+
+
+@contextmanager
+def _capture_terminal_output(log_path: Path) -> Iterator[None]:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    original_stdout = sys.stdout
+    original_stderr = sys.stderr
+
+    with log_path.open(
+        "w",
+        encoding="utf-8",
+        errors="backslashreplace",
+    ) as log_file:
+        tee_stdout = _TeeStream(original_stdout, log_file)
+        tee_stderr = _TeeStream(original_stderr, log_file)
+        logger_handlers: list[tuple[logging.StreamHandler, TextIO]] = []
+        try:
+            seen_handlers = set()
+            loggers = [logging.getLogger()]
+            loggers.extend(
+                logger
+                for logger in logging.root.manager.loggerDict.values()
+                if isinstance(logger, logging.Logger)
+            )
+            for logger in loggers:
+                for handler in logger.handlers:
+                    if id(handler) in seen_handlers or not isinstance(
+                        handler, logging.StreamHandler
+                    ):
+                        continue
+                    seen_handlers.add(id(handler))
+                    stream_property = getattr(type(handler), "stream", None)
+                    if isinstance(
+                        stream_property, property
+                    ) and stream_property.fset is None:
+                        continue
+                    if handler.stream is original_stdout:
+                        replacement = tee_stdout
+                    elif handler.stream is original_stderr:
+                        replacement = tee_stderr
+                    else:
+                        continue
+                    logger_handlers.append((handler, handler.stream))
+                    handler.setStream(replacement)
+
+            sys.stdout = tee_stdout
+            sys.stderr = tee_stderr
+            yield
+        except BaseException:
+            traceback.print_exc(file=log_file)
+            log_file.flush()
+            raise
+        finally:
+            sys.stdout = original_stdout
+            sys.stderr = original_stderr
+            for handler, original_stream in logger_handlers:
+                handler.setStream(original_stream)
 
 
 def _seed_everything(seed: int) -> None:
@@ -587,27 +668,18 @@ def _run_single(
     }
 
 
-def run_experiment(
+def _run_experiment(
     model_name: str,
     dataset_name: str,
-    runs: int = config.EXPERIMENT_REPEATS,
-    n_trials: int = config.NUM_TRIALS,
-    max_epochs: int = config.MAX_EPOCHS,
-    random_state: int = config.RANDOM_SEED,
-    use_median_pruner: bool | None = None,
-    output_root: Path = config.EXPERIMENTS_DIR,
+    runs: int,
+    n_trials: int,
+    max_epochs: int,
+    random_state: int,
+    use_median_pruner: bool | None,
+    output_root: Path,
+    experiment_id: str,
 ) -> dict[str, Any]:
     """Executa repetições completas de otimização, treino, teste e avaliação."""
-    if model_name not in config.MODELS:
-        raise ValueError(f"Modelo não suportado: {model_name}")
-    if dataset_name not in config.DATASETS:
-        raise ValueError(f"Dataset não suportado: {dataset_name}")
-    if runs <= 0 or n_trials <= 0 or max_epochs <= 0:
-        raise ValueError("runs, n_trials e max_epochs devem ser positivos.")
-    if model_name == "xgb" and use_median_pruner:
-        raise ValueError("MedianPruner está disponível apenas para MLP e GIN.")
-
-    experiment_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
     experiment_dir = output_root / dataset_name / model_name / experiment_id
     experiment_dir.mkdir(parents=True, exist_ok=True)
     hardware = _hardware_snapshot()
@@ -757,6 +829,45 @@ def run_experiment(
     for report_name, report_path in report_files.items():
         print(f"  {report_name}: {report_path}")
     return summary
+
+
+def run_experiment(
+    model_name: str,
+    dataset_name: str,
+    runs: int = config.EXPERIMENT_REPEATS,
+    n_trials: int = config.NUM_TRIALS,
+    max_epochs: int = config.MAX_EPOCHS,
+    random_state: int = config.RANDOM_SEED,
+    use_median_pruner: bool | None = None,
+    output_root: Path = config.EXPERIMENTS_DIR,
+) -> dict[str, Any]:
+    """Executa e registra em arquivo a saída legível do experimento."""
+    if model_name not in config.MODELS:
+        raise ValueError(f"Modelo não suportado: {model_name}")
+    if dataset_name not in config.DATASETS:
+        raise ValueError(f"Dataset não suportado: {dataset_name}")
+    if runs <= 0 or n_trials <= 0 or max_epochs <= 0:
+        raise ValueError("runs, n_trials e max_epochs devem ser positivos.")
+    if model_name == "xgb" and use_median_pruner:
+        raise ValueError("MedianPruner está disponível apenas para MLP e GIN.")
+
+    experiment_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
+    log_path = (
+        output_root / dataset_name / model_name / experiment_id / "experiment.log"
+    )
+    with _capture_terminal_output(log_path):
+        print(f"Log do experimento: {log_path}")
+        return _run_experiment(
+            model_name=model_name,
+            dataset_name=dataset_name,
+            runs=runs,
+            n_trials=n_trials,
+            max_epochs=max_epochs,
+            random_state=random_state,
+            use_median_pruner=use_median_pruner,
+            output_root=output_root,
+            experiment_id=experiment_id,
+        )
 
 
 def main() -> None:

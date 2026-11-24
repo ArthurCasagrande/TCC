@@ -2,11 +2,11 @@ import config
 import csv
 from collections.abc import Mapping
 from datetime import datetime, timezone
-from math import exp, expm1
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+from skfp.metrics import bedroc_score, enrichment_factor
 from sklearn.metrics import (
     auc,
     average_precision_score,
@@ -35,36 +35,6 @@ RESULT_FIELDS = [
 ]
 
 
-def _calculate_bedroc(ranked_labels: np.ndarray, alpha: float) -> float:
-    """Calcula BEDROC conforme a definição de RIE normalizado."""
-    num_molecules = ranked_labels.size
-    num_actives = int(ranked_labels.sum())
-    active_fraction = num_actives / num_molecules
-    active_ranks = np.flatnonzero(ranked_labels) + 1
-
-    alpha_per_molecule = alpha / num_molecules
-    normalization = (
-        -expm1(-alpha)
-        / num_molecules
-        * exp(-alpha_per_molecule)
-        / -expm1(-alpha_per_molecule)
-    )
-    rie = float(
-        np.exp(-alpha * active_ranks / num_molecules).sum()
-        / (num_actives * normalization)
-    )
-    rie_max = -expm1(-alpha * active_fraction) / (
-        active_fraction * -expm1(-alpha)
-    )
-    rie_min = (
-        exp(-alpha * (1 - active_fraction))
-        * -expm1(-alpha * active_fraction)
-        / (active_fraction * -expm1(-alpha))
-    )
-
-    return float((rie - rie_min) / (rie_max - rie_min))
-
-
 def compute_predictive_metrics(
     y_true: Any,
     y_prob: Any,
@@ -87,8 +57,8 @@ def compute_predictive_metrics(
         raise ValueError("y_prob deve conter apenas valores finitos.")
     if ((probabilities < 0) | (probabilities > 1)).any():
         raise ValueError("y_prob deve conter probabilidades entre 0 e 1.")
-    if not 0 < ef_fraction <= 1:
-        raise ValueError("ef_fraction deve estar no intervalo (0, 1].")
+    if not 0 < ef_fraction < 1:
+        raise ValueError("ef_fraction deve estar no intervalo (0, 1).")
     if not np.isfinite(bedroc_alpha) or bedroc_alpha <= 0:
         raise ValueError("bedroc_alpha deve ser um valor finito positivo.")
     if bedroc_alpha > 700:
@@ -97,19 +67,13 @@ def compute_predictive_metrics(
         raise ValueError("As métricas ROC-AUC e BEDROC requerem as duas classes.")
 
     labels = labels.astype(np.int8, copy=False)
-    ranking = np.argsort(-probabilities, kind="stable")
-    ranked_labels = labels[ranking]
-    top_count = max(1, int(np.ceil(ef_fraction * labels.size)))
-    prevalence = float(labels.mean())
-    ef_value = float(ranked_labels[:top_count].mean() / prevalence)
-
     precision, recall, _ = precision_recall_curve(labels, probabilities)
 
     return {
         "average_precision": float(average_precision_score(labels, probabilities)),
-        "ef": ef_value,
+        "ef": float(enrichment_factor(labels, probabilities, ef_fraction)),
         "ef_fraction": float(ef_fraction),
-        "bedroc": _calculate_bedroc(ranked_labels, float(bedroc_alpha)),
+        "bedroc": float(bedroc_score(labels, probabilities, float(bedroc_alpha))),
         "bedroc_alpha": float(bedroc_alpha),
         "roc_auc": float(roc_auc_score(labels, probabilities)),
         "pr_auc": float(auc(recall, precision)),
