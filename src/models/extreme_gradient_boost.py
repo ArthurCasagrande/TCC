@@ -40,22 +40,46 @@ def optimize_xgb(
     if n_trials <= 0:
         raise ValueError("n_trials deve ser positivo.")
 
+    ratio = np.sum(y_train == 0) / np.sum(y_train == 1)
+
     def objective(trial: optuna.Trial) -> float:
         params = {
+            "n_estimators": trial.suggest_int(
+                "n_estimators", 100, 800, step=50
+            ),
             "learning_rate": trial.suggest_float(
-                "learning_rate", 0.01, 0.3, log=True
+                "learning_rate", 0.01, 0.2, log=True
             ),
-            "n_estimators": trial.suggest_int("n_estimators", 50, 500, step=50),
-            "max_depth": trial.suggest_int("max_depth", 3, 10),
-            "subsample": trial.suggest_float("subsample", 0.6, 1.0),
+            "max_depth": trial.suggest_int(
+                "max_depth", 2, 8
+            ),
+            "min_child_weight": trial.suggest_int(
+                "min_child_weight", 1, 10
+            ),
+            "subsample": trial.suggest_float(
+                "subsample", 0.6, 1.0
+            ),
             "colsample_bytree": trial.suggest_float(
-                "colsample_bytree", 0.6, 1.0
+                "colsample_bytree", 0.5, 1.0
             ),
-            "gamma": trial.suggest_float("gamma", 0.0, 0.5),
+            "gamma": trial.suggest_float(
+                "gamma", 0.0, 5.0
+            ),
+            "reg_alpha": trial.suggest_float(
+                "reg_alpha", 0.0, 5.0
+            ),
+            "reg_lambda": trial.suggest_float(
+                "reg_lambda", 0.01, 100.0, log=True
+            ),
             "scale_pos_weight": trial.suggest_float(
-                "scale_pos_weight", 1.0, 10.0
+                "scale_pos_weight", 1.0, float(ratio), log=True
             ),
+            "objective": "binary:logistic",
+            "tree_method": "hist",
+            "random_state": 42,
+            "n_jobs": 4,
         }
+        
         if trial_callback is not None:
             trial_callback(
                 {
