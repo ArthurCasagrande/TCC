@@ -6,7 +6,7 @@ def main():
     download_all() 
     featurize_all() 
     print("=== PREPARAÇÃO CONCLUÍDA COM SUCESSO! ===") 
-    print( "Os arquivos estão prontos em 'data/processed/' para serem enviados ao" " PCAD." ) 
+    print( "Os arquivos estão prontos em 'data/processed/'" ) 
 
 if __name__ == "__main__": 
     main()
