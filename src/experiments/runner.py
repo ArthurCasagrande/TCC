@@ -19,7 +19,6 @@ import numpy as np
 import pandas as pd
 import psutil
 import torch
-from rdkit import Chem, rdBase
 
 import config
 from src.analysis.experiment_report import generate_experiment_sources
@@ -38,8 +37,6 @@ METRIC_KEYS = (
     "roc_auc",
     "pr_auc",
 )
-TEST_SMILES_COLUMN = "Drug"
-TEST_LABEL_COLUMN = "Y"
 
 
 class _TeeStream:
@@ -264,52 +261,89 @@ def _positive_class_probabilities(
 
 
 def _load_test_molecule_metadata(
-    dataset_name: str, expected_labels: np.ndarray
+    dataset_name: str, model_type: str, expected_labels: np.ndarray
 ) -> list[dict[str, Any]]:
-    test_csv_path = config.DATA_RAW / dataset_name / "test.csv"
-    if not test_csv_path.is_file():
+    metadata_path = (
+        config.DATA_PROCESSED
+        / dataset_name
+        / model_type
+        / "test_metadata.csv"
+    )
+    if not metadata_path.is_file():
         raise FileNotFoundError(
-            f"CSV original do conjunto de teste não encontrado: {test_csv_path}"
+            f"Metadados das moléculas de teste não encontrados: {metadata_path}. "
+            "Execute novamente a featurização para gerar os IDs alinhados "
+            "às features."
         )
 
-    frame = pd.read_csv(test_csv_path)
-    missing_columns = {TEST_SMILES_COLUMN, TEST_LABEL_COLUMN} - set(frame.columns)
+    frame = pd.read_csv(metadata_path, dtype={"drug_id": "string"})
+    required_columns = {
+        "source_row_index",
+        "drug_id",
+        "smiles",
+        "true_label",
+    }
+    missing_columns = required_columns - set(frame.columns)
     if missing_columns:
         raise ValueError(
-            f"{test_csv_path} não contém as colunas obrigatórias: "
+            f"{metadata_path} não contém as colunas obrigatórias: "
             f"{', '.join(sorted(missing_columns))}"
         )
 
-    molecules = []
-    with rdBase.BlockLogs():
-        for source_row_index, row in frame.iterrows():
-            smiles_value = row[TEST_SMILES_COLUMN]
-            if pd.isna(smiles_value) or not str(smiles_value).strip():
-                continue
-            smiles = str(smiles_value)
-            molecule = Chem.MolFromSmiles(smiles)
-            if molecule is None:
-                continue
-            label = pd.to_numeric(row[TEST_LABEL_COLUMN], errors="coerce")
-            if pd.isna(label) or label not in (0, 1):
-                raise ValueError(
-                    f"Rótulo inválido na linha {source_row_index} de {test_csv_path}."
-                )
-            molecules.append(
-                {
-                    "source_row_index": int(source_row_index),
-                    "smiles": smiles,
-                    "true_label": int(label),
-                }
-            )
-
-    labels = np.asarray([molecule["true_label"] for molecule in molecules])
+    source_row_indices = pd.to_numeric(
+        frame["source_row_index"], errors="coerce"
+    )
+    labels = pd.to_numeric(frame["true_label"], errors="coerce")
+    drug_ids = frame["drug_id"]
+    smiles = frame["smiles"]
+    if (
+        source_row_indices.isna().any()
+        or not np.equal(
+            source_row_indices,
+            np.floor(source_row_indices),
+        ).all()
+        or source_row_indices.duplicated().any()
+    ):
+        raise ValueError(
+            f"Índices de origem inválidos em {metadata_path}."
+        )
+    if (
+        drug_ids.isna().any()
+        or drug_ids.str.strip().eq("").any()
+        or drug_ids.duplicated().any()
+    ):
+        raise ValueError(
+            f"Drug_ID ausente ou duplicado em {metadata_path}."
+        )
+    if (
+        labels.isna().any()
+        or not labels.isin((0, 1)).all()
+        or smiles.isna().any()
+        or smiles.astype(str).str.strip().eq("").any()
+    ):
+        raise ValueError(
+            f"SMILES ou rótulos inválidos em {metadata_path}."
+        )
+    labels = labels.to_numpy(dtype=np.int64)
     if not np.array_equal(labels, expected_labels):
         raise RuntimeError(
-            "Os SMILES e rótulos do CSV de teste não alinham com os exemplos "
-            "carregados para inferência. Refaça a featurização a partir dos CSVs atuais."
+            "Os rótulos ou a ordem dos metadados de teste não alinham com os "
+            "exemplos carregados para inferência. Refaça a featurização."
         )
-    return molecules
+    return [
+        {
+            "source_row_index": int(source_row_index),
+            "drug_id": str(drug_id),
+            "smiles": str(molecule_smiles),
+            "true_label": int(label),
+        }
+        for source_row_index, drug_id, molecule_smiles, label in zip(
+            source_row_indices,
+            drug_ids,
+            smiles,
+            labels,
+        )
+    ]
 
 
 def _save_test_predictions(
@@ -325,6 +359,7 @@ def _save_test_predictions(
     path.parent.mkdir(parents=True, exist_ok=True)
     fields = (
         "record_index",
+        "drug_id",
         "smiles",
         "true_label",
         "predicted_probability",
@@ -336,6 +371,7 @@ def _save_test_predictions(
             writer.writerow(
                 {
                     "record_index": molecule["source_row_index"],
+                    "drug_id": molecule["drug_id"],
                     "smiles": molecule["smiles"],
                     "true_label": molecule["true_label"],
                     "predicted_probability": float(probability),
@@ -420,7 +456,9 @@ def _run_single(
     X_train, y_train, X_val, y_val, X_test, y_test = _load_splits(
         dataset_name, model_type
     )
-    test_molecules = _load_test_molecule_metadata(dataset_name, y_test)
+    test_molecules = _load_test_molecule_metadata(
+        dataset_name, model_type, y_test
+    )
     run_dir = output_dir / f"run_{run_number:02d}"
     run_dir.mkdir(parents=True, exist_ok=True)
     params_path = run_dir / "best_hyperparameters.json"

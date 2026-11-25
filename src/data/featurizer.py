@@ -8,6 +8,69 @@ from rdkit.Chem import rdFingerprintGenerator
 import torch 
 from torch_geometric.data import Data 
 
+SPLIT_METADATA_COLUMNS = (
+    "source_row_index",
+    "drug_id",
+    "smiles",
+    "true_label",
+)
+
+
+def _read_split(dataset_dir: Path, split_name: str) -> pd.DataFrame:
+    csv_path = dataset_dir / f"{split_name}.csv"
+    frame = pd.read_csv(csv_path, dtype={"Drug_ID": "string"})
+    required_columns = {"Drug_ID", "Drug", "Y"}
+    missing_columns = required_columns - set(frame.columns)
+    if missing_columns:
+        raise ValueError(
+            f"{csv_path} não contém as colunas obrigatórias: "
+            f"{', '.join(sorted(missing_columns))}"
+        )
+    return frame
+
+
+def _metadata_record(row: pd.Series, source_row_index: int) -> dict[str, object]:
+    raw_drug_id = row["Drug_ID"]
+    if pd.isna(raw_drug_id) or not str(raw_drug_id).strip():
+        raise ValueError(
+            f"Drug_ID ausente na linha {source_row_index} do conjunto."
+        )
+
+    label = pd.to_numeric(row["Y"], errors="coerce")
+    if pd.isna(label) or label not in (0, 1):
+        raise ValueError(
+            f"Rótulo inválido na linha {source_row_index} do conjunto."
+        )
+
+    return {
+        "source_row_index": int(source_row_index),
+        "drug_id": str(raw_drug_id).strip(),
+        "smiles": str(row["Drug"]),
+        "true_label": int(label),
+    }
+
+
+def _validate_unique_drug_ids(
+    metadata: list[dict[str, object]], split_name: str
+) -> None:
+    drug_ids = [str(record["drug_id"]) for record in metadata]
+    if len(drug_ids) != len(set(drug_ids)):
+        raise ValueError(
+            f"Drug_ID duplicado entre as moléculas válidas de {split_name}."
+        )
+
+
+def _save_split_metadata(
+    output_dir: Path,
+    split_name: str,
+    metadata: list[dict[str, object]],
+) -> None:
+    pd.DataFrame(metadata, columns=SPLIT_METADATA_COLUMNS).to_csv(
+        output_dir / f"{split_name}_metadata.csv",
+        index=False,
+    )
+
+
 # ----------------------------------------------------------------------------- 
 # 1. FUNÇÕES PARA GERAR MORGAN FINGERPRINTS (ECFP4 - 2048 BITS) 
 # ----------------------------------------------------------------------------- 
@@ -28,34 +91,47 @@ def process_classical_dataset(dataset_dir: Path, output_dir: Path):
     """Gera os fingerprints ECFP4 e salva train, val e test em .npz.""" 
     
     print(' - Gerando ECFP4...') 
-    train_df = pd.read_csv(dataset_dir / 'train.csv') 
-    val_df = pd.read_csv(dataset_dir / 'val.csv') 
-    test_df = pd.read_csv(dataset_dir / 'test.csv') 
+    train_df = _read_split(dataset_dir, "train")
+    val_df = _read_split(dataset_dir, "val")
+    test_df = _read_split(dataset_dir, "test")
 
     def extract_features(df, split_name):
-        X, y = [], [] 
+        X, y, metadata = [], [], []
         invalid_smiles = 0
-        for _, row in df.iterrows(): 
+        for source_row_index, row in df.iterrows():
             fp = smiles_to_ecfp4(row['Drug']) 
             if fp is None:
                 invalid_smiles += 1
                 continue
+            molecule_metadata = _metadata_record(row, source_row_index)
             X.append(fp)
-            y.append(row['Y'])
+            y.append(molecule_metadata["true_label"])
+            metadata.append(molecule_metadata)
         if invalid_smiles:
             print(f" [AVISO] {invalid_smiles} SMILES inválidos ignorados em {split_name}.")
         if not X:
             raise ValueError(f"Nenhum fingerprint válido encontrado em {split_name}.")
-        return np.array(X, dtype=np.float32), np.array(y, dtype=np.int64) 
+        _validate_unique_drug_ids(metadata, split_name)
+        return (
+            np.array(X, dtype=np.float32),
+            np.array(y, dtype=np.int64),
+            metadata,
+        )
 
-    X_train, y_train = extract_features(train_df, "treino")
-    X_val, y_val = extract_features(val_df, "validação")
-    X_test, y_test = extract_features(test_df, "teste")
+    X_train, y_train, train_metadata = extract_features(train_df, "treino")
+    X_val, y_val, val_metadata = extract_features(val_df, "validação")
+    X_test, y_test, test_metadata = extract_features(test_df, "teste")
 
     output_dir.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(output_dir / "train.npz", X=X_train, y=y_train) 
     np.savez_compressed(output_dir / "val.npz", X=X_val, y=y_val) 
     np.savez_compressed(output_dir / "test.npz", X=X_test, y=y_test)
+    for split_name, metadata in (
+        ("train", train_metadata),
+        ("val", val_metadata),
+        ("test", test_metadata),
+    ):
+        _save_split_metadata(output_dir, split_name, metadata)
     
     print(f" [OK] Salvo em '{output_dir}'")
 
@@ -118,37 +194,41 @@ def process_graph_dataset(dataset_dir: Path, output_dir: Path):
     """Lê os CSVs divididos, converte cada molécula em objeto PyG Data e salva em arquivo .pt.""" 
     
     print(' - Converter moléculas em Grafos PyG...') 
-    train_df = pd.read_csv(dataset_dir / 'train.csv') 
-    val_df = pd.read_csv(dataset_dir / 'val.csv') 
-    test_df = pd.read_csv(dataset_dir / 'test.csv') 
+    train_df = _read_split(dataset_dir, "train")
+    val_df = _read_split(dataset_dir, "val")
+    test_df = _read_split(dataset_dir, "test")
 
     def build_graph_list(df, split_name):
-        graphs = [] 
+        graphs, metadata = [], []
         invalid_smiles = 0
-        for _, row in df.iterrows(): 
+        for source_row_index, row in df.iterrows():
             g = smiles_to_graph(row['Drug'], row['Y']) 
             if g is None:
                 invalid_smiles += 1
                 continue
+            molecule_metadata = _metadata_record(row, source_row_index)
             graphs.append(g)
+            metadata.append(molecule_metadata)
         if invalid_smiles:
             print(f" [AVISO] {invalid_smiles} SMILES inválidos ignorados em {split_name}.")
         if not graphs:
             raise ValueError(f"Nenhum grafo válido encontrado em {split_name}.")
-        return graphs 
+        _validate_unique_drug_ids(metadata, split_name)
+        return graphs, metadata
 
-    train_graphs = build_graph_list(train_df, "treino")
-    val_graphs = build_graph_list(val_df, "validação")
-    test_graphs = build_graph_list(test_df, "teste")
+    train_graphs, train_metadata = build_graph_list(train_df, "treino")
+    val_graphs, val_metadata = build_graph_list(val_df, "validação")
+    test_graphs, test_metadata = build_graph_list(test_df, "teste")
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    for split, graphs in (
-        ("train", train_graphs),
-        ("val", val_graphs),
-        ("test", test_graphs),
+    for split, graphs, metadata in (
+        ("train", train_graphs, train_metadata),
+        ("val", val_graphs, val_metadata),
+        ("test", test_graphs, test_metadata),
     ):
         graph_data = [graph.to_dict() for graph in graphs]
         torch.save(graph_data, output_dir / f"{split}.pt")
+        _save_split_metadata(output_dir, split, metadata)
     print(f" [OK] Salvo em '{output_dir}'")
 
 
