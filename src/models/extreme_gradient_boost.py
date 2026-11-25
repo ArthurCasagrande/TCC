@@ -73,11 +73,7 @@ def optimize_xgb(
             ),
             "scale_pos_weight": trial.suggest_float(
                 "scale_pos_weight", 1.0, float(ratio), log=True
-            ),
-            "objective": "binary:logistic",
-            "tree_method": "hist",
-            "random_state": 42,
-            "n_jobs": 4,
+            )
         }
         
         if trial_callback is not None:
