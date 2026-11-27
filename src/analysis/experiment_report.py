@@ -40,14 +40,31 @@ COMPUTATIONAL_TABLE_FIELDS = (
     "n_runs",
     "hardware",
     "device_name",
+    "optimization_time_sec_mean",
+    "optimization_time_sec_std",
+    "optimization_ram_peak_mb_mean",
+    "optimization_ram_peak_mb_std",
+    "optimization_vram_peak_mb_mean",
+    "optimization_vram_peak_mb_std",
     "training_time_sec_mean",
     "training_time_sec_std",
+    "training_ram_peak_mb_mean",
+    "training_ram_peak_mb_std",
+    "training_vram_peak_mb_mean",
+    "training_vram_peak_mb_std",
     "inference_time_ms_per_1000_mean",
     "inference_time_ms_per_1000_std",
-    "ram_peak_mb_mean",
-    "ram_peak_mb_std",
-    "vram_peak_mb_mean",
-    "vram_peak_mb_std",
+    "inference_ram_peak_mb_mean",
+    "inference_ram_peak_mb_std",
+    "inference_vram_peak_mb_mean",
+    "inference_vram_peak_mb_std",
+)
+
+COMPUTATIONAL_SOURCE_FIELDS = COMPUTATIONAL_TABLE_FIELDS + (
+    "pipeline_ram_peak_mb_mean",
+    "pipeline_ram_peak_mb_std",
+    "pipeline_vram_peak_mb_mean",
+    "pipeline_vram_peak_mb_std",
 )
 
 PREDICTION_FIELDS = (
@@ -161,10 +178,17 @@ def _experiment_report_rows(
         if gpu.get("name")
     ]
     run_devices: list[bool] = []
-    train_times: list[float] = []
+    optimization_times: list[float] = []
+    training_times: list[float] = []
     inference_times: list[float] = []
-    ram_peaks: list[float] = []
-    vram_peaks: list[float] = []
+    optimization_ram_peaks: list[float] = []
+    optimization_vram_peaks: list[float] = []
+    training_ram_peaks: list[float] = []
+    training_vram_peaks: list[float] = []
+    inference_ram_peaks: list[float] = []
+    inference_vram_peaks: list[float] = []
+    pipeline_ram_peaks: list[float] = []
+    pipeline_vram_peaks: list[float] = []
     predictive_values: dict[str, list[float]] = {
         "average_precision": [],
         "bedroc": [],
@@ -198,21 +222,47 @@ def _experiment_report_rows(
                     f"Métrica '{metric_name}' não finita na run {run_number}.")
             predictive_values[metric_name].append(metric_value)
 
-        train_time = _resource_value(
-            optimization, "elapsed_time_sec", run_number) + _resource_value(
-                training_resources, "elapsed_time_sec", run_number)
-        train_times.append(train_time)
+        optimization_times.append(
+            _resource_value(optimization, "elapsed_time_sec", run_number)
+        )
+        training_times.append(
+            _resource_value(
+                training_resources, "elapsed_time_sec", run_number
+            )
+        )
         inference_times.append(
             _resource_value(inference_resources, "infer_time_1k_ms",
                             run_number))
-        ram_peaks.append(
+        optimization_ram_peaks.append(
+            _resource_value(optimization, "ram_peak_mb", run_number)
+        )
+        optimization_vram_peaks.append(
+            _resource_value(optimization, "vram_peak_mb", run_number)
+        )
+        training_ram_peaks.append(
+            _resource_value(training_resources, "ram_peak_mb", run_number)
+        )
+        training_vram_peaks.append(
+            _resource_value(training_resources, "vram_peak_mb", run_number)
+        )
+        inference_ram_peaks.append(
+            _resource_value(inference_resources, "ram_peak_mb", run_number)
+        )
+        inference_vram_peaks.append(
+            _resource_value(inference_resources, "vram_peak_mb", run_number)
+        )
+        pipeline_ram_peaks.append(
             max(
                 _resource_value(stage, "ram_peak_mb", run_number)
-                for stage in resource_stages))
-        vram_peaks.append(
+                for stage in resource_stages
+            )
+        )
+        pipeline_vram_peaks.append(
             max(
                 _resource_value(stage, "vram_peak_mb", run_number)
-                for stage in resource_stages))
+                for stage in resource_stages
+            )
+        )
         run_devices.append(
             any(
                 _resource_value(stage, "vram_peak_delta_mb", run_number) > 0
@@ -320,10 +370,17 @@ def _experiment_report_rows(
         "device_name": device_name,
     }
     for values, output_name, decimals in (
-        (train_times, "training_time_sec", 2),
+        (optimization_times, "optimization_time_sec", 2),
+        (optimization_ram_peaks, "optimization_ram_peak_mb", 2),
+        (optimization_vram_peaks, "optimization_vram_peak_mb", 2),
+        (training_times, "training_time_sec", 2),
+        (training_ram_peaks, "training_ram_peak_mb", 2),
+        (training_vram_peaks, "training_vram_peak_mb", 2),
         (inference_times, "inference_time_ms_per_1000", 2),
-        (ram_peaks, "ram_peak_mb", 2),
-        (vram_peaks, "vram_peak_mb", 2),
+        (inference_ram_peaks, "inference_ram_peak_mb", 2),
+        (inference_vram_peaks, "inference_vram_peak_mb", 2),
+        (pipeline_ram_peaks, "pipeline_ram_peak_mb", 2),
+        (pipeline_vram_peaks, "pipeline_vram_peak_mb", 2),
     ):
         mean, std = _statistics(values, decimals)
         computational_row[f"{output_name}_mean"] = mean
@@ -352,7 +409,7 @@ def generate_experiment_sources(experiment_dir: Path) -> dict[str, Path]:
                predictive_rows)
     _write_csv(
         paths["computational_table"],
-        COMPUTATIONAL_TABLE_FIELDS,
+        COMPUTATIONAL_SOURCE_FIELDS,
         computational_rows,
     )
     paths["pr_curve_source"] = (experiment_dir /

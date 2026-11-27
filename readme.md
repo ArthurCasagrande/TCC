@@ -84,7 +84,7 @@ mkdir -p results/experiments/report_inputs
 ./venv/bin/python -m src.analysis.aggregate_experiment_reports
 ```
 
-As tabelas consolidadas e os gráficos vetoriais SVG/PDF são salvos em `results/experiments/aggregated_reports/`. São geradas tabelas de desempenho preditivo e custo computacional, gráficos de AP versus tempo/RAM/VRAM, comparação de PR-AUC e curvas Precisão-Revocação para ambos os datasets.
+As tabelas consolidadas e os gráficos vetoriais SVG/PDF são salvos em `results/experiments/aggregated_reports/`. A tabela de custo separa tempo e picos de memória por fase (otimização, treino definitivo e inferência). Os gráficos de trade-off comparam AP com tempo de treino, tempo de otimização + treino e os picos máximos de RAM e VRAM entre as fases do pipeline. Também são gerados comparação de PR-AUC e curvas Precisão-Revocação para ambos os datasets.
 
 Para gerar novamente os CSVs-fonte de um experimento já concluído:
 

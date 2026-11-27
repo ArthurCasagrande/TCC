@@ -17,6 +17,7 @@ from sklearn.metrics import precision_recall_curve
 import config
 from src.analysis.experiment_report import (
     COMPUTATIONAL_TABLE_FIELDS,
+    COMPUTATIONAL_SOURCE_FIELDS,
     PREDICTIVE_TABLE_FIELDS,
 )
 
@@ -530,7 +531,7 @@ def generate_aggregate_reports(
                                              PREDICTIVE_TABLE_FIELDS)
     computational_rows = _read_single_row_files(input_dir,
                                                 "computational_table",
-                                                COMPUTATIONAL_TABLE_FIELDS)
+                                                COMPUTATIONAL_SOURCE_FIELDS)
     _validate_complete_inputs(predictive_rows, computational_rows)
     pr_sources = _load_pr_sources(input_dir)
     for combination, frame in pr_sources.items():
@@ -563,14 +564,24 @@ def generate_aggregate_reports(
         "pr_auc_std": 4,
     }
     computational_format_rules = {
+        "optimization_time_sec_mean": 2,
+        "optimization_time_sec_std": 2,
+        "optimization_ram_peak_mb_mean": 2,
+        "optimization_ram_peak_mb_std": 2,
+        "optimization_vram_peak_mb_mean": 2,
+        "optimization_vram_peak_mb_std": 2,
         "training_time_sec_mean": 2,
         "training_time_sec_std": 2,
+        "training_ram_peak_mb_mean": 2,
+        "training_ram_peak_mb_std": 2,
+        "training_vram_peak_mb_mean": 2,
+        "training_vram_peak_mb_std": 2,
         "inference_time_ms_per_1000_mean": 2,
         "inference_time_ms_per_1000_std": 2,
-        "ram_peak_mb_mean": 2,
-        "ram_peak_mb_std": 2,
-        "vram_peak_mb_mean": 2,
-        "vram_peak_mb_std": 2,
+        "inference_ram_peak_mb_mean": 2,
+        "inference_ram_peak_mb_std": 2,
+        "inference_vram_peak_mb_mean": 2,
+        "inference_vram_peak_mb_std": 2,
     }
     predictive_table_rows = _consolidated_rows(predictive_rows,
                                                PREDICTIVE_TABLE_FIELDS,
@@ -601,29 +612,52 @@ def generate_aggregate_reports(
         key=lambda item:
         (config.DATASETS.index(item[0]), list(config.MODELS).index(item[1])),
     )]
+    for row in plot_rows:
+        row["optimization_and_training_time_sec_mean"] = (
+            _numeric(row, "optimization_time_sec_mean")
+            + _numeric(row, "training_time_sec_mean")
+        )
     plots = (
         (
             "training_time_sec_mean",
-            "Custo computacional — tempo de treino e otimização",
-            "Tempo de busca Optuna + treino final (s)",
+            "Desempenho preditivo vs. tempo de treino definitivo",
+            "Tempo de treino definitivo (s)",
             "pareto_ap_vs_training_time",
         ),
         (
-            "ram_peak_mb_mean",
-            "Custo computacional — pico de memória RAM",
-            "Pico de RAM (MB)",
-            "pareto_ap_vs_ram_peak",
+            "optimization_and_training_time_sec_mean",
+            "Desempenho preditivo vs. otimização + treino definitivo",
+            "Tempo de otimização + treino definitivo (s)",
+            "pareto_ap_vs_optimization_and_training_time",
         ),
         (
-            "vram_peak_mb_mean",
-            "Custo computacional — pico de memória VRAM",
-            "Pico de VRAM (MB; modelos sem alocação omitidos)",
-            "pareto_ap_vs_vram_peak",
+            "pipeline_ram_peak_mb_mean",
+            "Desempenho preditivo vs. pico máximo de RAM no pipeline",
+            "Pico máximo de RAM no pipeline (MB)",
+            "pareto_ap_vs_pipeline_ram_peak",
+        ),
+        (
+            "pipeline_vram_peak_mb_mean",
+            "Desempenho preditivo vs. pico máximo de VRAM no pipeline",
+            "Pico máximo de VRAM no pipeline (MB; modelos sem alocação omitidos)",
+            "pareto_ap_vs_pipeline_vram_peak",
         ),
     )
     for cost_column, title, x_label, file_stem in plots:
         _save_pareto_plot(plot_rows, output_dir, cost_column, title, x_label,
                           file_stem)
+    for extension in ("svg", "pdf"):
+        for stale_stem in (
+            "pareto_ap_vs_ram_peak",
+            "pareto_ap_vs_vram_peak",
+            "pareto_ap_vs_optimization_ram_peak",
+            "pareto_ap_vs_training_ram_peak",
+            "pareto_ap_vs_optimization_vram_peak",
+            "pareto_ap_vs_training_vram_peak",
+        ):
+            (output_dir / f"{stale_stem}.{extension}").unlink(
+                missing_ok=True
+            )
 
     _save_pr_auc_plot(plot_rows, output_dir)
     for dataset_id in config.DATASETS:
@@ -635,10 +669,18 @@ def generate_aggregate_reports(
         output_dir / "pareto_ap_vs_training_time.svg",
         "pareto_training_time_pdf":
         output_dir / "pareto_ap_vs_training_time.pdf",
-        "pareto_ram_svg": output_dir / "pareto_ap_vs_ram_peak.svg",
-        "pareto_ram_pdf": output_dir / "pareto_ap_vs_ram_peak.pdf",
-        "pareto_vram_svg": output_dir / "pareto_ap_vs_vram_peak.svg",
-        "pareto_vram_pdf": output_dir / "pareto_ap_vs_vram_peak.pdf",
+        "pareto_optimization_and_training_time_svg":
+        output_dir / "pareto_ap_vs_optimization_and_training_time.svg",
+        "pareto_optimization_and_training_time_pdf":
+        output_dir / "pareto_ap_vs_optimization_and_training_time.pdf",
+        "pareto_pipeline_ram_svg":
+        output_dir / "pareto_ap_vs_pipeline_ram_peak.svg",
+        "pareto_pipeline_ram_pdf":
+        output_dir / "pareto_ap_vs_pipeline_ram_peak.pdf",
+        "pareto_pipeline_vram_svg":
+        output_dir / "pareto_ap_vs_pipeline_vram_peak.svg",
+        "pareto_pipeline_vram_pdf":
+        output_dir / "pareto_ap_vs_pipeline_vram_peak.pdf",
         "pr_auc_comparison_svg": output_dir / "pr_auc_comparison.svg",
         "pr_auc_comparison_pdf": output_dir / "pr_auc_comparison.pdf",
     }

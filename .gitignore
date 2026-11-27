@@ -16,10 +16,7 @@ __pycache__/
 .env
 
 # Datasets
-data/
+data/processed/
 
 # Logs dos experimentos
 results/experiments/
-
-# Arquivos de teste
-metrics_test.py
