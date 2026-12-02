@@ -168,8 +168,8 @@ def smiles_to_graph(smiles: str, label: int):
         i = bond.GetBeginAtomIdx() 
         j = bond.GetEndAtomIdx() 
         # Ligações em grafos moleculares são bidirecionais. Cada ligação não direcionada é representada por duas arestas direcionadas, uma em cada sentido
-        bond_type = bond.GetBondTypeAsDouble() 
-        is_conjugated = 1.0 if bond.GetIsConjugated() else 0.0 
+        bond_type = bond.GetBondTypeAsDouble() # Tipo de ligação
+        is_conjugated = 1.0 if bond.GetIsConjugated() else 0.0  # Conjugação da ligação
 
         # Aresta i -> j 
         edge_indices.append([i, j]) 

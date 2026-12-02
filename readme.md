@@ -14,7 +14,7 @@ Datasets: `HIV` e `SARSCoV2_InVitro` (SARS-CoV-2 In Vitro). Os dados são dividi
 
 ## Hardware e tempos de referência
 
-Os experimentos foram executados em uma máquina com **Intel Core i5-7300HQ** (4 núcleos/4 threads), **8 GiB de RAM** e **NVIDIA GeForce GTX 1050** (4 GiB de VRAM), com PyTorch 2.4.1 + CUDA 12.1. Os tempos abaixo são aproximados e correspondem ao experimento completo, com 3 runs e 12 trials por run:
+Os experimentos foram executados em uma máquina com **Intel Core i5-7300HQ** (4 núcleos/4 threads), **16 GiB de RAM** e **NVIDIA GeForce GTX 1050** (4 GiB de VRAM), com PyTorch 2.4.1 + CUDA 12.1. Os tempos abaixo são aproximados e correspondem ao experimento completo, com 3 runs e 12 trials por run:
 
 | Modelo | HIV | SARS-CoV-2 In Vitro |
 | --- | ---: | ---: |

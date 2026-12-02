@@ -239,7 +239,7 @@ def optimize_gin(
     use_median_pruner: bool | None = None,
     trial_callback: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
-    """Executa a otimização de hiperparâmetros da GIN via Optuna focando na PR-AUC.
+    """Executa a otimização de hiperparâmetros da GIN via Optuna focando na AP.
     Retorna apenas os hiperparâmetros do trial de melhor AP de validação.
     """
     if n_trials <= 0:
